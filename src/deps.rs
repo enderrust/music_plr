@@ -420,14 +420,43 @@ pub fn uninstall(kind: DepKind) -> Result<()> {
     }
 }
 
+/// Whether an executable named `yt-dlp` exists on `PATH`, without running
+/// it. `yt-dlp --version` costs ~0.4s (a large packaged binary) — far too
+/// much for the startup path; the real version probe runs later, off the
+/// main thread.
+fn yt_dlp_on_path() -> bool {
+    let Some(path_var) = std::env::var_os("PATH") else {
+        return false;
+    };
+    path_contains_executable(&path_var, "yt-dlp")
+}
+
+fn path_contains_executable(path_var: &std::ffi::OsStr, name: &str) -> bool {
+    std::env::split_paths(path_var).any(|dir| {
+        let candidate = dir.join(name);
+        let Ok(metadata) = std::fs::metadata(&candidate) else {
+            return false;
+        };
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::PermissionsExt;
+            metadata.is_file() && metadata.permissions().mode() & 0o111 != 0
+        }
+        #[cfg(not(unix))]
+        {
+            metadata.is_file()
+        }
+    })
+}
+
 /// Detect which dependencies are missing, returning them for the startup
-/// dialog. Avoids the `--version` probe when a managed copy already guarantees
-/// availability, so startup doesn't spawn a process on the main thread; the
+/// dialog. Existence checks only (managed copy present, or `yt-dlp` on
+/// `PATH`), so startup never spawns a process on the main thread; the
 /// version comparison happens later, in the background probe.
 pub fn detect_missing() -> Vec<DepKind> {
     #[cfg(not(test))]
     migrate_managed_deps_to_data();
-    let yt_dlp = newest_managed().is_some() || system_version().is_some();
+    let yt_dlp = newest_managed().is_some() || yt_dlp_on_path();
     set_availability(DepAvailability { yt_dlp });
 
     let mut missing = Vec::new();
@@ -603,8 +632,8 @@ fn prune_versions(root: &Path, keep: &str) {
 #[cfg(test)]
 mod tests {
     use super::{
-        cookie_args, migrate_one, newest_in, parse_sums, prune_versions, set_cookie_browser,
-        tag_from_location,
+        cookie_args, migrate_one, newest_in, parse_sums, path_contains_executable, prune_versions,
+        set_cookie_browser, tag_from_location,
     };
 
     fn unique_tmp(name: &str) -> std::path::PathBuf {
@@ -620,6 +649,24 @@ mod tests {
     fn write_version(root: &std::path::Path, version: &str) {
         std::fs::create_dir_all(root.join(version)).unwrap();
         std::fs::write(root.join(version).join(super::yt_dlp_asset()), b"bin").unwrap();
+    }
+
+    #[test]
+    fn path_contains_executable_checks_the_bit() {
+        let dir = unique_tmp("pathbin");
+        std::fs::create_dir_all(&dir).unwrap();
+        let exe = dir.join("yt-dlp");
+        std::fs::write(&exe, b"bin").unwrap();
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::PermissionsExt;
+            std::fs::set_permissions(&exe, std::fs::Permissions::from_mode(0o644)).unwrap();
+            assert!(!path_contains_executable(dir.as_os_str(), "yt-dlp"));
+            std::fs::set_permissions(&exe, std::fs::Permissions::from_mode(0o755)).unwrap();
+        }
+        assert!(path_contains_executable(dir.as_os_str(), "yt-dlp"));
+        assert!(!path_contains_executable(dir.as_os_str(), "nope"));
+        let _ = std::fs::remove_dir_all(&dir);
     }
 
     #[test]
