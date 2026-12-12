@@ -574,7 +574,7 @@ impl Palette {
         if self.selected >= rows.len() {
             return None;
         }
-        let row_center = row_top(rows, self.selected) + crate::theme::PALETTE_ROW_HEIGHT / 2.0;
+        let row_center = row_top(rows, self.selected) + crate::theme::palette_row_height() / 2.0;
         let max = (content_height(rows) - viewport).max(0.0);
         Some((row_center - viewport / 2.0).clamp(0.0, max))
     }
@@ -588,13 +588,13 @@ fn row_top(rows: &[PaletteRow<'_>], index: usize) -> f32 {
     let mut group = None;
     for (pos, row) in rows.iter().enumerate() {
         if group != Some(row.group) {
-            y += crate::theme::PALETTE_HEADER_HEIGHT + crate::theme::SPACING_XS;
+            y += crate::theme::palette_header_height() + crate::theme::spacing_xs();
             group = Some(row.group);
         }
         if pos == index {
             return y;
         }
-        y += crate::theme::PALETTE_ROW_HEIGHT + crate::theme::SPACING_XS;
+        y += crate::theme::palette_row_height() + crate::theme::spacing_xs();
     }
     y
 }
@@ -605,12 +605,12 @@ fn content_height(rows: &[PaletteRow<'_>]) -> f32 {
     let mut group = None;
     for row in rows {
         if group != Some(row.group) {
-            y += crate::theme::PALETTE_HEADER_HEIGHT + crate::theme::SPACING_XS;
+            y += crate::theme::palette_header_height() + crate::theme::spacing_xs();
             group = Some(row.group);
         }
-        y += crate::theme::PALETTE_ROW_HEIGHT + crate::theme::SPACING_XS;
+        y += crate::theme::palette_row_height() + crate::theme::spacing_xs();
     }
-    (y - crate::theme::SPACING_XS).max(0.0)
+    (y - crate::theme::spacing_xs()).max(0.0)
 }
 
 #[cfg(test)]
@@ -830,7 +830,7 @@ mod tests {
         let viewport = 120.0;
 
         selected.selected = 3;
-        let center = row_top(&rows, 3) + crate::theme::PALETTE_ROW_HEIGHT / 2.0 - viewport / 2.0;
+        let center = row_top(&rows, 3) + crate::theme::palette_row_height() / 2.0 - viewport / 2.0;
         let target = selected.scroll_target(&rows, viewport).expect("a row");
         assert!((target - center).abs() < 0.01, "{target} != {center}");
 

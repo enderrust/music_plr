@@ -6,7 +6,7 @@ page or anything that measures geometry. State ownership is in
 
 ## Layout
 
-- **Sidebar** (`SIDEBAR_WIDTH = 300.0`): nav buttons (Home/Downloads/Trashbin/
+- **Sidebar** (`sidebar_width()` (default 300.0, rice-overridable)): nav buttons (Home/Downloads/Trashbin/
   Settings), scrollable local playlist list, create-playlist input, a second
   scrollable for server playlists (per-server header with new/refresh, rows show
   the track count or a refresh glyph while a write is in flight), local import.
@@ -14,11 +14,38 @@ page or anything that measures geometry. State ownership is in
   (`ViewKind`: Home, Search, SongRadio, ArtistRadio, Artist, Album, PlaylistView,
   Playlist, Downloads, Trashbin, Settings, Stats). Split panes show a header; single-pane
   mode has none.
-- **Queue panel** (`QUEUE_MIN_WIDTH = 240.0`; the Up Next header's shuffle button
+- **Queue panel** (`queue_min_width()` default 240.0; the Up Next header's shuffle button
   randomizes the upcoming tracks); **Playbar**: track info, progress, controls
   (repeat), volume.
 - **Overlays**: exclusive `Dialog`, drop indicator, per-pane search-history
   dropdown and toast, stacked with `iced::widget::Stack`.
+
+## Rice overrides (theme.json)
+
+A `theme.json` file in the config directory overrides every visual token
+without recompiling: all palette colors (hex, alpha included), the
+spacing/radius/text/icon/dialog scales, individual sizes (sidebar, rows,
+thumbnails, cards, progress rail, chart), the font (family name plus an
+optional font file, registered at startup), a transparent window, and a
+background image rendered under the whole UI (`bg_image`, with opacity and
+fit; pair it with alpha palette colors for translucent panels). Playback
+and providers never read it. Layout tokens are functions over the current
+metrics (`theme::layout`), refreshed whenever the theme kind is rebuilt;
+there are no visual constants left in `theme`, only behavioral ones
+(page size, drag thresholds). Inline widget literals outside the token
+system are the residuals to migrate when touching them.
+
+## Performance notes (search/playback)
+
+Search is one innertube request per scope (raw `/search` for songs/videos,
+typed search for cards); pagination beyond page 1 falls back to a yt-dlp
+search subprocess because the raw continuation token is not retained —
+keeping it per query/scope would remove that fallback. Playback streams
+yt-dlp output into the cache file while symphonia decodes the growing
+file, so first audio starts within a few KB; the player-client race stops
+early once an audio-only client wins and persists the winner across
+restarts. Row thumbnails pick the smallest rendition at least 240px wide
+instead of the largest original.
 
 ## `ViewKind` and page headers
 
@@ -193,8 +220,8 @@ navigation (arrows, page, gg/G, extend) stays out. The view and the keyboard
 handlers both go through `palette_rows()`, so the selection index cannot drift
 from what is drawn.
 
-Rows and group headers are pinned to `theme::PALETTE_ROW_HEIGHT`/
-`PALETTE_HEADER_HEIGHT` (long labels are clipped, never wrapped), so
+Rows and group headers are pinned to `theme::palette_row_height()`/
+`palette_header_height()` (long labels are clipped, never wrapped), so
 `Palette::scroll_target` computes the selected row's offset without measuring; the
 scrollable reports its viewport height (`PaletteViewport`) and
 `scroll_palette_to_selected` centers the row on every keyboard move and query
@@ -247,7 +274,7 @@ in the view.
   from the map key on load).
 
 Rails are grouped under a settings-style provider header
-(`shared_components::section_label`, accent + `TEXT_SIZE_LG`, `strings.provider`)
+(`shared_components::section_label`, accent + `text_size_lg()`, `strings.provider`)
 placed wherever the provider changes (rows are sorted per provider block, so this
 is stable). Row titles therefore stay short — the provider's own shelf title or
 the localized kind — and only Quick picks, which renders outside its provider's

@@ -68,7 +68,7 @@ pub(super) fn virtual_scrollable<'a, F>(
 where
     F: Fn(usize) -> Element<'a, Message, AppTheme>,
 {
-    let row_h = theme::ROW_HEIGHT;
+    let row_h = theme::row_height();
     let overscan = 6usize;
     let geo = player.bounds.list_geo(pane);
     // A list's first frame has no capture yet.
@@ -120,12 +120,12 @@ pub(super) fn leading_control(
 ) -> Element<'_, Message, AppTheme> {
     if is_current {
         play_pause_button(player.is_playing)
-            .padding(theme::SPACING_2XS)
+            .padding(theme::spacing_2xs())
             .on_press(Message::TogglePlayPause)
             .into()
     } else if is_hovered && !trashed {
         play_pause_button(false)
-            .padding(theme::SPACING_2XS)
+            .padding(theme::spacing_2xs())
             .on_press(Message::PlayTrackAt(pos))
             .into()
     } else {
@@ -208,7 +208,7 @@ fn view_track_row_inner<'a>(
 }
 
 fn trailing_icon(icon: &'static [u8]) -> Element<'static, Message, AppTheme> {
-    icons::icon(icon, theme::ICON_SIZE_MD)
+    icons::icon(icon, theme::icon_size_md())
         .style(icon_style_accent())
         .into()
 }
@@ -251,7 +251,7 @@ fn track_row_layout_inner<'a>(
     let album_button = show_album.then(|| track.album()).flatten().map(
         |album| -> Element<'a, Message, AppTheme> {
             Container::new(
-                Button::new(text(&album.name).size(theme::TEXT_SIZE_SM))
+                Button::new(text(&album.name).size(theme::text_size_sm()))
                     .style(button_style_album())
                     .on_press(Message::Browse(
                         pane,
@@ -275,7 +275,7 @@ fn track_row_layout_inner<'a>(
         .filter(|&plays| plays > 0)
         .map(|plays| {
             text((player.strings.n_plays)(plays))
-                .size(theme::TEXT_SIZE_SM)
+                .size(theme::text_size_sm())
                 .width(Length::Fill)
                 .style(fg_secondary())
                 .into()
@@ -300,7 +300,7 @@ fn track_row_layout_inner<'a>(
         .chain(icon)
         .chain([
             playbar_toggle_button_unsized(icons::HEART_ICON, liked)
-                .padding(theme::SPACING_XS)
+                .padding(theme::spacing_xs())
                 .on_press(Message::ToggleTrackLike(pos))
                 .into(),
             Container::new(
@@ -309,10 +309,10 @@ fn track_row_layout_inner<'a>(
                 } else {
                     String::new()
                 })
-                .size(theme::TEXT_SIZE_SM)
+                .size(theme::text_size_sm())
                 .style(fg_secondary()),
             )
-            .padding(theme::SPACING_SM)
+            .padding(theme::spacing_sm())
             .into(),
         ]);
 
@@ -321,19 +321,19 @@ fn track_row_layout_inner<'a>(
     inner_row_layout(
         player.strings.direction,
         leading,
-        thumbnail(theme::THUMBNAIL_SIZE, thumb),
+        thumbnail(theme::thumbnail_size(), thumb),
         &track.title,
         artist_subtitle,
         dir.row(trailing_children)
-            .spacing(theme::SPACING_SM)
+            .spacing(theme::spacing_sm())
             .align_y(alignment::Vertical::Center)
             .into(),
     )
     .padding(iced::Padding {
-        top: theme::SPACING_XS,
-        right: theme::SPACING_XL,
-        bottom: theme::SPACING_XS,
-        left: theme::SPACING_SM,
+        top: theme::spacing_xs(),
+        right: theme::spacing_xl(),
+        bottom: theme::spacing_xs(),
+        left: theme::spacing_sm(),
     })
 }
 

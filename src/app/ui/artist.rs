@@ -65,9 +65,9 @@ pub(super) fn view_artist(player: &MusicPlayer, pane: PaneId) -> Element<'_, Mes
     super::card_scrollable(
         pane,
         Column::with_children(children)
-            .spacing(theme::SPACING_2XS)
+            .spacing(theme::spacing_2xs())
             .padding(iced::Padding {
-                bottom: theme::SPACING_LG,
+                bottom: theme::spacing_lg(),
                 ..Default::default()
             }),
     )
@@ -94,7 +94,7 @@ fn header_provider_picker(
         .row(
             [
                 text(tr.provided_by)
-                    .size(theme::TEXT_SIZE_XS)
+                    .size(theme::text_size_xs())
                     .style(fg_secondary())
                     .into(),
                 scope_tab_row(
@@ -110,7 +110,7 @@ fn header_provider_picker(
             ]
             .into_iter(),
         )
-        .spacing(theme::SPACING_XS)
+        .spacing(theme::spacing_xs())
         .align_y(alignment::Vertical::Center)
         .into()
 }
@@ -129,7 +129,7 @@ fn header<'a>(
     let thumb = player
         .thumbnail_index
         .get(header_provider.unwrap_or_default(), &header_thumb_key(id));
-    let image = thumbnail(theme::PAGE_THUMBNAIL_SIZE, thumb);
+    let image = thumbnail(theme::page_thumbnail_size(), thumb);
 
     let stats_line = header
         .as_ref()
@@ -143,9 +143,9 @@ fn header<'a>(
         .unwrap_or_default();
 
     let info = [
-        text(name).size(theme::TEXT_SIZE_XL).into(),
+        text(name).size(theme::text_size_xl()).into(),
         text(stats_line)
-            .size(theme::TEXT_SIZE_SM)
+            .size(theme::text_size_sm())
             .style(fg_secondary())
             .into(),
     ]
@@ -157,7 +157,7 @@ fn header<'a>(
             .filter(|d| !d.is_empty())
             .map(|description| {
                 text(description)
-                    .size(theme::TEXT_SIZE_XS)
+                    .size(theme::text_size_xs())
                     .style(fg_secondary())
                     .into()
             }),
@@ -177,7 +177,7 @@ fn header<'a>(
             .into()]
         .into_iter()
         .chain(browser_url.map(|url| open_in_browser_button(player.strings, &url)));
-        Container::new(dir.row(buttons).spacing(theme::SPACING_XS))
+        Container::new(dir.row(buttons).spacing(theme::spacing_xs()))
             .align_y(alignment::Vertical::Bottom)
             .height(Length::Fill)
             .into()
@@ -188,7 +188,7 @@ fn header<'a>(
         [
             image,
             dir.column(info)
-                .spacing(theme::SPACING_2XS)
+                .spacing(theme::spacing_2xs())
                 .width(Length::Fill)
                 .height(Length::Fill)
                 .into(),
@@ -198,8 +198,8 @@ fn header<'a>(
         ]
         .into_iter(),
     )
-    .spacing(theme::SPACING_LG)
-    .padding([theme::SPACING_MD, theme::SPACING_XL])
+    .spacing(theme::spacing_lg())
+    .padding([theme::spacing_md(), theme::spacing_xl()])
     .into()
 }
 
@@ -226,11 +226,11 @@ fn section_header(
                 [
                     text(section_kind_label(kind, tr))
                         .style(fg_accent())
-                        .size(theme::TEXT_SIZE_LG)
+                        .size(theme::text_size_lg())
                         .width(Length::Fill)
                         .into(),
                     text(tr.provided_by)
-                        .size(theme::TEXT_SIZE_SM)
+                        .size(theme::text_size_sm())
                         .style(fg_secondary())
                         .into(),
                     picker,
@@ -238,8 +238,8 @@ fn section_header(
                 .into_iter(),
             )
             .align_y(alignment::Vertical::Center)
-            .spacing(theme::SPACING_MD)
-            .padding([theme::SPACING_SM, theme::SPACING_XL]),
+            .spacing(theme::spacing_md())
+            .padding([theme::spacing_sm(), theme::spacing_xl()]),
     )
     .into()
 }
@@ -309,14 +309,14 @@ fn failed_state<'a>(
         Column::with_children([
             text((tr.couldnt_load)(e)).into(),
             Button::new(tr.retry)
-                .padding([theme::SPACING_2XS, theme::SPACING_SM])
+                .padding([theme::spacing_2xs(), theme::spacing_sm()])
                 .on_press_maybe(
                     provider.map(|p| Message::ArtistSectionProviderChanged(pane, kind, p)),
                 )
                 .into(),
         ])
         .align_x(alignment::Horizontal::Center)
-        .spacing(theme::SPACING_SM),
+        .spacing(theme::spacing_sm()),
     )
     .center(Length::Fill)
     .into()
@@ -343,7 +343,7 @@ fn section_body<'a>(
                     // the page.
                     let rows = tracks.len().min(POPULAR_TRACK_ROWS);
                     Container::new(view_track_list(tracks.as_slice(), player, pane, 0))
-                        .height(Length::Fixed(theme::ROW_HEIGHT * rows as f32))
+                        .height(Length::Fixed(theme::row_height() * rows as f32))
                         .into()
                 }
             }

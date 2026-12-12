@@ -16,7 +16,6 @@ use crate::{
     theme::{self, AppTheme},
 };
 
-const CHART_HEIGHT: f32 = 170.0;
 const LABEL_SPACE: f32 = 14.0;
 
 pub struct StatsChart {
@@ -69,7 +68,7 @@ impl Widget<Message, AppTheme, iced::Renderer> for StatsChart {
     }
 
     fn size(&self) -> Size<Length> {
-        Size::new(Length::Fill, Length::Fixed(CHART_HEIGHT))
+        Size::new(Length::Fill, Length::Fixed(theme::chart_height()))
     }
 
     fn layout(
@@ -78,7 +77,11 @@ impl Widget<Message, AppTheme, iced::Renderer> for StatsChart {
         _renderer: &iced::Renderer,
         limits: &layout::Limits,
     ) -> layout::Node {
-        layout::Node::new(limits.resolve(Length::Fill, Length::Fixed(CHART_HEIGHT), Size::ZERO))
+        layout::Node::new(limits.resolve(
+            Length::Fill,
+            Length::Fixed(theme::chart_height()),
+            Size::ZERO,
+        ))
     }
 
     fn update(

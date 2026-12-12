@@ -141,7 +141,7 @@ impl MusicPlayer {
         } else {
             track_list_id(pane)
         };
-        let content_height = count as f32 * crate::theme::ROW_HEIGHT;
+        let content_height = count as f32 * crate::theme::row_height();
         self.handle_drag_autoscroll(geo.bounds, geo.translation_y, content_height, scrollable_id)
     }
 
@@ -316,11 +316,11 @@ impl MusicPlayer {
         };
 
         // Virtualized (queue/active) lists leave `geo.rows` empty, so their
-        // boundary comes from the uniform `ROW_HEIGHT`; measured lists use
+        // boundary comes from the uniform `row_height()`; measured lists use
         // their captured row geometry.
         let rows = &geo.rows;
         let boundary_y = if rows.is_empty() {
-            geo.bounds.y - geo.translation_y + rel as f32 * crate::theme::ROW_HEIGHT
+            geo.bounds.y - geo.translation_y + rel as f32 * crate::theme::row_height()
         } else if rel == 0 {
             rows[0].y - geo.translation_y
         } else if rel <= rows.len() {
@@ -335,9 +335,9 @@ impl MusicPlayer {
         }
         Some(iced::Rectangle {
             x: geo.bounds.x,
-            y: boundary_y - crate::theme::DROP_LINE_HEIGHT / 2.0,
+            y: boundary_y - crate::theme::drop_line_height() / 2.0,
             width: geo.bounds.width,
-            height: crate::theme::DROP_LINE_HEIGHT,
+            height: crate::theme::drop_line_height(),
         })
     }
 
@@ -687,7 +687,7 @@ impl MusicPlayer {
 /// row). Snaps to the nearest row boundary, clamped into `[first, count]` —
 /// correct even though only visible rows are laid out.
 fn drop_index_from_cursor(cursor_y: f32, first: usize, count: usize) -> usize {
-    let row_f = (cursor_y / crate::theme::ROW_HEIGHT).max(0.0);
+    let row_f = (cursor_y / crate::theme::row_height()).max(0.0);
     let idx = (row_f + 0.5).floor() as usize + first;
     idx.clamp(first, count)
 }
@@ -714,7 +714,9 @@ mod tests {
         providers::{ProviderId, SearchScope},
     };
 
-    const ROW: f32 = crate::theme::ROW_HEIGHT;
+    fn row() -> f32 {
+        crate::theme::row_height()
+    }
 
     fn player_with_queue(count: usize) -> MusicPlayer {
         let mut p = MusicPlayer::new_with(config::Config::default());
@@ -809,16 +811,16 @@ mod tests {
     #[test]
     fn drop_index_snaps_to_nearest_boundary() {
         assert_eq!(drop_index_from_cursor(0.0, 1, 10), 1);
-        assert_eq!(drop_index_from_cursor(ROW * 0.49, 1, 10), 1);
-        assert_eq!(drop_index_from_cursor(ROW * 0.51, 1, 10), 2);
-        assert_eq!(drop_index_from_cursor(ROW * 3.5 - 0.01, 1, 10), 4);
+        assert_eq!(drop_index_from_cursor(row() * 0.49, 1, 10), 1);
+        assert_eq!(drop_index_from_cursor(row() * 0.51, 1, 10), 2);
+        assert_eq!(drop_index_from_cursor(row() * 3.5 - 0.01, 1, 10), 4);
     }
 
     #[test]
     fn drop_index_clamps_to_range() {
         assert_eq!(drop_index_from_cursor(-100.0, 1, 5), 1);
         assert_eq!(drop_index_from_cursor(100_000.0, 1, 5), 5);
-        assert_eq!(drop_index_from_cursor(ROW * 9.9, 1, 10), 10);
+        assert_eq!(drop_index_from_cursor(row() * 9.9, 1, 10), 10);
     }
 
     #[test]
@@ -826,15 +828,15 @@ mod tests {
         let rows: Vec<iced::Rectangle> = (0..3)
             .map(|i| iced::Rectangle {
                 x: 0.0,
-                y: i as f32 * ROW,
+                y: i as f32 * row(),
                 width: 100.0,
-                height: ROW,
+                height: row(),
             })
             .collect();
-        assert_eq!(nearest_row_index(&rows, ROW * 0.4), Some(0));
-        assert_eq!(nearest_row_index(&rows, ROW * 1.6), Some(1));
-        assert_eq!(nearest_row_index(&rows, ROW * 2.4), Some(2));
-        assert_eq!(nearest_row_index(&rows, ROW), Some(0));
+        assert_eq!(nearest_row_index(&rows, row() * 0.4), Some(0));
+        assert_eq!(nearest_row_index(&rows, row() * 1.6), Some(1));
+        assert_eq!(nearest_row_index(&rows, row() * 2.4), Some(2));
+        assert_eq!(nearest_row_index(&rows, row()), Some(0));
         assert_eq!(nearest_row_index(&[], 0.0), None);
     }
 

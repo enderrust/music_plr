@@ -84,6 +84,43 @@ playback, LRCLIB/LrcMux/LyricsOvh lyrics, no Statistics page, no custom
 MusicBrainz providers. Plain `cargo build --release --locked` re-enables
 everything (upstream parity) via the default Cargo features.
 
+## Rice (theme.json)
+
+Drop a `theme.json` next to `config.json` (in the GooseMusic config
+directory) to override the look without recompiling. Colors accept
+`#rrggbb` / `#rrggbbaa` / `#rgb`; alpha colors make panels translucent.
+Applied at startup and whenever the theme kind is rebuilt (Settings
+theme picker or the `=theme` palette field). Playback is unaffected.
+
+```json
+{
+  "accent": "#ff00aa",
+  "bg": "#101018cc",
+  "bg_secondary": "#181826b3",
+  "fg": "#e8e8f0",
+  "spacing_scale": 1.15,
+  "radius_scale": 1.4,
+  "text_scale": 1.05,
+  "sidebar_width": 340,
+  "font_family": "JetBrains Mono",
+  "font_file": "~/fonts/JetBrainsMono.ttf",
+  "transparent_window": true,
+  "bg_image": "~/Pictures/wallpaper.png",
+  "bg_image_opacity": 0.55,
+  "bg_image_fit": "cover"
+}
+```
+
+Color keys: `bg`, `bg_secondary`, `bg_tertiary`, `bg_hover`, `bg_current`,
+`accent`, `accent_hover`, `button`, `button_hover`, `fg`, `fg_accent`,
+`fg_secondary`, `fg_muted`, `overlay`, `danger`, `danger_hover`,
+`fg_on_accent`, `fg_on_danger`. Size keys: `sidebar_width`, `row_height`,
+`thumbnail_size`, `playbar_thumbnail_size`, `queue_min_width`,
+`track_leading_width`, `card_width`, `card_image_size`, `rail_height`,
+`bar_height`, `chart_height`, `tooltip_height`, `queue_width_ratio`, plus
+scales `spacing_scale`, `radius_scale`, `text_scale`, `icon_scale`,
+`dialog_scale`.
+
 The binary is in `target/release/`.
 
 The `v1.8.1-tiny-skia.1` release is being prepared on [GitHub Releases](https://github.com/awfghHJVBKLDHIOWAEFGUH/music_plr/releases). Release assets will be available there after the release workflow completes.

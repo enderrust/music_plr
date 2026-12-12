@@ -450,7 +450,7 @@ impl MusicPlayer {
             _ => self.bounds.track_geo(pane).map(|g| g.bounds.height),
         };
         height
-            .map(|px| (px / crate::theme::ROW_HEIGHT) as usize)
+            .map(|px| (px / crate::theme::row_height()) as usize)
             .filter(|&n| n > 0)
             .unwrap_or(10)
     }
@@ -584,11 +584,11 @@ impl MusicPlayer {
         // The queue's now-playing track renders in its own header, so the
         // scrollable's rows are shifted down by the list's first index.
         let visual_index = index - pane_first_index(pane).min(index);
-        let row_y = visual_index as f32 * crate::theme::ROW_HEIGHT;
+        let row_y = visual_index as f32 * crate::theme::row_height();
 
         // `scroll_to` with `AbsoluteOffset` sets the scroll position
         // directly, so center the row within the viewport height.
-        let absolute = (row_y + crate::theme::ROW_HEIGHT / 2.0 - bounds.height / 2.0).max(0.0);
+        let absolute = (row_y + crate::theme::row_height() / 2.0 - bounds.height / 2.0).max(0.0);
         let id = crate::app::ui::track_list_id(pane);
         operation::scroll_to::<Message>(
             id,

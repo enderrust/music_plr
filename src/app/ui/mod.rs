@@ -111,7 +111,17 @@ pub fn view(player: &MusicPlayer) -> Element<'_, Message, AppTheme> {
         playbar::view_playbar(player),
     ]);
 
-    let mut stack = Stack::new().push(layout);
+    let mut stack = Stack::new();
+    if let Some(bg) = &player.app_theme.bg_image {
+        stack = stack.push(
+            iced::widget::image(bg.clone())
+                .content_fit(player.app_theme.bg_image_fit)
+                .width(iced::Length::Fill)
+                .height(iced::Length::Fill)
+                .opacity(player.app_theme.bg_image_opacity),
+        );
+    }
+    stack = stack.push(layout);
 
     match &player.dialog {
         // A menu opened from inside a dialog (the Edit popup's manual search)

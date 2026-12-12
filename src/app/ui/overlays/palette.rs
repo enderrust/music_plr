@@ -55,12 +55,12 @@ pub(super) fn view_palette<'a>(
                 .style(fg_secondary())
                 .width(Length::Fill),
         )
-        .padding([theme::SPACING_XS, theme::SPACING_MD])
+        .padding([theme::spacing_xs(), theme::spacing_md()])
         .into()
     } else {
         scrollable(
             Column::with_children(list)
-                .spacing(theme::SPACING_XS)
+                .spacing(theme::spacing_xs())
                 .padding(scroll_padding()),
         )
         .id(palette_list_id())
@@ -86,7 +86,7 @@ pub(super) fn view_palette<'a>(
         text_input(placeholder, &palette.query)
             .on_input(Message::PaletteInput)
             .align_x(dir.align())
-            .padding(theme::SPACING_SM)
+            .padding(theme::spacing_sm())
             .id(palette_input_id())
             .width(Length::Fill),
     );
@@ -100,10 +100,10 @@ pub(super) fn view_palette<'a>(
     view_dialog(
         Column::with_children(children)
             .align_x(alignment::Horizontal::Center)
-            .spacing(theme::SPACING_SM)
-            .width(theme::DIALOG_WIDTH_LG)
+            .spacing(theme::spacing_sm())
+            .width(theme::dialog_width_lg())
             .height(player.window_size.height * 0.6)
-            .padding(theme::SPACING_MD)
+            .padding(theme::spacing_md())
             .into(),
         Message::CloseDialog,
     )
@@ -130,7 +130,7 @@ fn palette_title<'a>(
             PaletteSurface::Search => palette.filter.title(strings).map(text),
         },
     }
-    .map(|element| element.size(theme::TEXT_SIZE_LG))
+    .map(|element| element.size(theme::text_size_lg()))
     .into()
 }
 
@@ -160,18 +160,18 @@ fn palette_hint<'a>(
     } else {
         None
     };
-    hint.map(|element| element.size(theme::TEXT_SIZE_SM).style(fg_secondary()))
+    hint.map(|element| element.size(theme::text_size_sm()).style(fg_secondary()))
         .into()
 }
 
 fn group_header(group: PaletteGroup, player: &MusicPlayer) -> Element<'_, Message, AppTheme> {
     Container::new(
         text(group.title(player.strings))
-            .size(theme::TEXT_SIZE_SM)
+            .size(theme::text_size_sm())
             .style(fg_secondary()),
     )
-    .padding([theme::SPACING_XS, theme::SPACING_MD])
-    .height(theme::PALETTE_HEADER_HEIGHT)
+    .padding([theme::spacing_xs(), theme::spacing_md()])
+    .height(theme::palette_header_height())
     .width(Length::Fill)
     .align_x(player.strings.direction.align())
     .align_y(alignment::Vertical::Center)
@@ -190,7 +190,7 @@ fn row_view<'a>(
     // height is fixed (so the scroll offset can be computed), and a long title
     // must not wrap into the next row or run under the detail.
     let mut label = text(row.label)
-        .size(theme::TEXT_SIZE_MD)
+        .size(theme::text_size_md())
         .wrapping(iced::widget::text::Wrapping::None);
     if accent == Some(RowAccent::OnLabel) {
         label = label.style(fg_accent());
@@ -210,15 +210,15 @@ fn row_view<'a>(
                 _ => value.style(fg_secondary()),
             };
             value
-                .size(theme::TEXT_SIZE_MD)
+                .size(theme::text_size_md())
                 .wrapping(iced::widget::text::Wrapping::None)
                 .into()
         })))
         .align_y(alignment::Vertical::Center)
         .width(Length::Fill)
-        .height(theme::PALETTE_ROW_HEIGHT)
-        .spacing(theme::SPACING_MD)
-        .padding([theme::SPACING_SM, theme::SPACING_MD]);
+        .height(theme::palette_row_height())
+        .spacing(theme::spacing_md())
+        .padding([theme::spacing_sm(), theme::spacing_md()]);
     let selected = pos == palette.selected;
     let highlighted = Container::new(
         MouseArea::new(content)
@@ -228,7 +228,7 @@ fn row_view<'a>(
     )
     .style(move |theme: &AppTheme| container::Style {
         background: selected.then(|| theme.palette.bg_current.into()),
-        border: iced::border::rounded(theme::RADIUS_SM),
+        border: iced::border::rounded(theme::radius_sm()),
         ..Default::default()
     });
     highlighted.into()

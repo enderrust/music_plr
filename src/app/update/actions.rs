@@ -927,10 +927,10 @@ impl MusicPlayer {
         Some(if let Some(row) = geo.rows.get(visual_index) {
             Point::new(row.x + row.width / 2.0, row.y - scroll + row.height / 2.0)
         } else {
-            let row_y = visual_index as f32 * crate::theme::ROW_HEIGHT - scroll;
+            let row_y = visual_index as f32 * crate::theme::row_height() - scroll;
             Point::new(
                 geo.bounds.x + geo.bounds.width / 2.0,
-                geo.bounds.y + row_y + crate::theme::ROW_HEIGHT / 2.0,
+                geo.bounds.y + row_y + crate::theme::row_height() / 2.0,
             )
         })
     }

@@ -80,7 +80,7 @@ pub(super) fn view_search_bar(
         .on_input(move |q| Message::SearchInputChanged(pane, q))
         .on_submit(Message::SearchExecute(pane))
         .align_x(player.strings.direction.align())
-        .padding([theme::SPACING_SM, theme::SPACING_MD])
+        .padding([theme::spacing_sm(), theme::spacing_md()])
         .id(search_input_id(pane))
         .width(Length::Fill),
     ))
@@ -98,7 +98,7 @@ pub(super) fn view_search_bar(
 
     let controls = dir
         .row([input, search_btn].into_iter())
-        .spacing(theme::SPACING_SM)
+        .spacing(theme::spacing_sm())
         .align_y(alignment::Vertical::Center);
 
     let provider_row = scope_tab_row_h_scroll(
@@ -129,14 +129,14 @@ pub(super) fn view_search_bar(
     let rows = Column::with_children([
         controls.into(),
         dir.row([dir.leading(scope_row), dir.trailing(provider_row)].into_iter())
-            .spacing(theme::SPACING_SM)
+            .spacing(theme::spacing_sm())
             .align_y(alignment::Vertical::Center)
             .into(),
     ])
-    .spacing(theme::SPACING_SM);
+    .spacing(theme::spacing_sm());
 
     Container::new(rows)
-        .padding([theme::SPACING_SM, theme::SPACING_XL])
+        .padding([theme::spacing_sm(), theme::spacing_xl()])
         .style(bg_secondary())
         .into()
 }
@@ -192,11 +192,11 @@ fn load_more_button<'a>(
     } else {
         player.strings.load_more
     }))
-    .padding(theme::SPACING_SM)
+    .padding(theme::spacing_sm())
     .width(Length::Fill)
     .on_press_maybe((!in_flight).then_some(Message::SearchLoadMore(pane)));
 
-    Container::new(btn).padding(theme::SPACING_SM).into()
+    Container::new(btn).padding(theme::spacing_sm()).into()
 }
 
 /// An Artists/Albums/Playlists tab: the concrete card list, filling the page.
@@ -244,13 +244,13 @@ fn card_row<'a>(
     let p = &player.app_theme.palette;
     let thumb = player.thumbnail_index.get(item.provider, &item.id);
     let leading = leading_number(index);
-    let thumb = thumbnail(theme::THUMBNAIL_SIZE, thumb);
+    let thumb = thumbnail(theme::thumbnail_size(), thumb);
     let saved = player.library.contains(item.kind, item.provider, &item.id);
     let toggle = toggle_bookmark_button(saved)
         .on_press(Message::ToggleLibrarySave(item.clone()))
         .into();
     let subtitle_el = text(subtitle)
-        .size(theme::TEXT_SIZE_SM)
+        .size(theme::text_size_sm())
         .style(fg_secondary())
         .into();
     let main = inner_row_layout(
@@ -357,7 +357,7 @@ pub(super) fn view_server_playlist<'a>(
     let busy = player.server_playlist_write_pending(&target);
     let refresh = icon_button(
         icons::REFRESH_ICON,
-        theme::ICON_SIZE_MD,
+        theme::icon_size_md(),
         icon_style_fg_secondary(),
     )
     .on_press_maybe((!busy).then_some(Message::RefreshServerPlaylistView(pane)));
@@ -486,7 +486,7 @@ pub(super) fn track_page_header<'a>(
     let dir = player.strings.direction;
     let align = dir.align();
     let heading: Element<'a, Message, AppTheme> = match spec.title {
-        PageTitle::Label(label) => text(label).size(theme::TEXT_SIZE_LG).into(),
+        PageTitle::Label(label) => text(label).size(theme::text_size_lg()).into(),
         PageTitle::Rename {
             placeholder,
             value,
@@ -496,14 +496,14 @@ pub(super) fn track_page_header<'a>(
             text_input(placeholder, value)
                 .on_input(on_input)
                 .align_x(align)
-                .size(theme::TEXT_SIZE_LG)
-                .padding([theme::SPACING_XS, theme::SPACING_SM])
+                .size(theme::text_size_lg())
+                .padding([theme::spacing_xs(), theme::spacing_sm()])
                 .width(Length::Fill),
         ),
     };
     let art: Element<'a, Message, AppTheme> = match spec.thumbnail {
-        PageThumbnail::Single(thumb) => thumbnail(theme::PAGE_THUMBNAIL_SIZE, thumb),
-        PageThumbnail::Mosaic(tiles) => thumbnail_mosaic(theme::PAGE_THUMBNAIL_SIZE, tiles),
+        PageThumbnail::Single(thumb) => thumbnail(theme::page_thumbnail_size(), thumb),
+        PageThumbnail::Mosaic(tiles) => thumbnail_mosaic(theme::page_thumbnail_size(), tiles),
     };
     dir.row(
         [
@@ -511,20 +511,20 @@ pub(super) fn track_page_header<'a>(
             Column::with_children([
                 heading,
                 text(spec.meta)
-                    .size(theme::TEXT_SIZE_SM)
+                    .size(theme::text_size_sm())
                     .style(fg_secondary())
                     .into(),
-                dir.row(buttons).spacing(theme::SPACING_SM).into(),
+                dir.row(buttons).spacing(theme::spacing_sm()).into(),
             ])
-            .spacing(theme::SPACING_MD)
+            .spacing(theme::spacing_md())
             .align_x(align)
             .into(),
         ]
         .into_iter(),
     )
     .align_y(alignment::Vertical::Center)
-    .spacing(theme::SPACING_MD)
-    .padding([theme::SPACING_SM, theme::SPACING_XL])
+    .spacing(theme::spacing_md())
+    .padding([theme::spacing_sm(), theme::spacing_xl()])
     .into()
 }
 
@@ -577,7 +577,7 @@ pub(super) fn view_search_history(
                 .width(Length::Fill)
                 .align_x(player.strings.direction.align()),
         )
-        .padding([theme::SPACING_XS, theme::SPACING_MD])
+        .padding([theme::spacing_xs(), theme::spacing_md()])
         .into()
     } else {
         let items = pane_state
@@ -594,15 +594,15 @@ pub(super) fn view_search_history(
                                 player.strings.direction.leading(
                                     dir.row(
                                         [
-                                            icons::icon(icons::SEARCH_ICON, theme::ICON_SIZE_SM)
+                                            icons::icon(icons::SEARCH_ICON, theme::icon_size_sm())
                                                 .style(icon_color(text_color))
                                                 .into(),
-                                            text(q).size(theme::TEXT_SIZE_SM).into(),
+                                            text(q).size(theme::text_size_sm()).into(),
                                         ]
                                         .into_iter(),
                                     )
-                                    .spacing(theme::SPACING_SM)
-                                    .padding([theme::SPACING_XS, theme::SPACING_MD])
+                                    .spacing(theme::spacing_sm())
+                                    .padding([theme::spacing_xs(), theme::spacing_md()])
                                     .align_y(alignment::Vertical::Center),
                                 ),
                             )
@@ -617,7 +617,7 @@ pub(super) fn view_search_history(
                             .into(),
                             icon_button(
                                 icons::DELETE_ICON,
-                                theme::ICON_SIZE_SM,
+                                theme::icon_size_sm(),
                                 icon_style_fg_secondary(),
                             )
                             .style(button_style_hist())
@@ -634,7 +634,7 @@ pub(super) fn view_search_history(
                     } else {
                         None
                     },
-                    border: iced::border::rounded(theme::RADIUS_SM),
+                    border: iced::border::rounded(theme::radius_sm()),
                     ..Default::default()
                 })
                 .id(iced::widget::Id::from(format!("search_history:{i}")));
@@ -657,7 +657,7 @@ pub(super) fn view_search_history(
     };
 
     let dropdown = Container::new(content)
-        .padding([theme::SPACING_SM, theme::SPACING_XS])
+        .padding([theme::spacing_sm(), theme::spacing_xs()])
         .style(bg_search_hist())
         .width(input_rect.width);
 

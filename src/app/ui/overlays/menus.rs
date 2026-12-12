@@ -65,8 +65,8 @@ fn menu_panel<'a>(
 ) -> Container<'a, Message, AppTheme> {
     Container::new(
         Column::with_children(rows)
-            .spacing(theme::SPACING_XXS)
-            .padding(theme::SPACING_SM),
+            .spacing(theme::spacing_xxs())
+            .padding(theme::spacing_sm()),
     )
     .width(menu_panel_width(player))
     .style(bg_popup())
@@ -152,9 +152,9 @@ pub(in crate::app::ui) fn view_context_menu<'a>(
             // a right-to-left locale, flipping when that side runs out of room.
             let submenu_left = match player.strings.direction {
                 Direction::Ltr => {
-                    pos_x + 2.0 * geo.panel.width + theme::SPACING_XS > player.window_size.width
+                    pos_x + 2.0 * geo.panel.width + theme::spacing_xs() > player.window_size.width
                 }
-                Direction::Rtl => pos_x >= geo.panel.width + theme::SPACING_XS,
+                Direction::Rtl => pos_x >= geo.panel.width + theme::spacing_xs(),
             };
             let submenu: Element<'_, Message, AppTheme> = Column::with_children([
                 Space::new().height(offset).into(),
@@ -162,11 +162,11 @@ pub(in crate::app::ui) fn view_context_menu<'a>(
             ])
             .into();
             let spacer: Element<'_, Message, AppTheme> =
-                Space::new().width(theme::SPACING_XS).into();
+                Space::new().width(theme::spacing_xs()).into();
             if submenu_left {
                 // Keep the main panel anchored at `pos_x`; open the submenu
                 // to its left instead of pushing the panel right.
-                anchor_x -= geo.panel.width + theme::SPACING_XS;
+                anchor_x -= geo.panel.width + theme::spacing_xs();
                 row_children.insert(0, submenu);
                 row_children.insert(1, spacer);
             } else {
@@ -335,7 +335,7 @@ fn menu_item<'a>(
     row_len: Length,
 ) -> Element<'a, Message, AppTheme> {
     let children = [
-        icons::icon(icon, theme::ICON_SIZE_MD)
+        icons::icon(icon, theme::icon_size_md())
             .style(icon_style_fg_muted())
             .into(),
         dir.leading(text(label)),
@@ -344,7 +344,7 @@ fn menu_item<'a>(
     .chain(chevron.then(|| {
         icons::icon(
             dir.mirror(icons::CHEVRON_RIGHT_ICON, icons::CHEVRON_LEFT_ICON),
-            theme::ICON_SIZE_MD,
+            theme::icon_size_md(),
         )
         .style(icon_style_fg_secondary())
         .into()
@@ -365,8 +365,8 @@ fn context_menu_item<'a>(
 ) -> Container<'a, Message, AppTheme> {
     Container::new(
         dir.row(children)
-            .spacing(theme::SPACING_SM)
-            .padding([theme::SPACING_XS, theme::SPACING_SM])
+            .spacing(theme::spacing_sm())
+            .padding([theme::spacing_xs(), theme::spacing_sm()])
             .align_y(alignment::Vertical::Center),
     )
     .style(context_menu_item_style(focused))
@@ -440,7 +440,7 @@ fn submenu_entries<'a>(
             let item = context_menu_item(
                 tr.direction,
                 [
-                    icons::icon(icon, theme::ICON_SIZE_MD)
+                    icons::icon(icon, theme::icon_size_md())
                         .style(icon_style_fg_muted())
                         .into(),
                     tr.direction.leading(text(label)),

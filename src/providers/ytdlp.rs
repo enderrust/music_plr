@@ -45,9 +45,11 @@ pub(crate) fn is_youtube_url(url: &str) -> bool {
 /// resolved format scores best (audio-only over muxed, `m4a` over the rest for
 /// [`STREAM_FORMAT`], then highest audio bitrate). A client that only serves a
 /// low-bitrate muxed MP4 (e.g. `android` serving format 18 while defaults serve
-/// 140) therefore loses to one with real audio-only formats. Waits for every
-/// probe up to the overall budget — first-to-answer must not win, since fast
-/// clients tend to be the muxed-only ones. Returns `None` when yt-dlp is
+/// 140) therefore loses to one with real audio-only formats. Stops early
+/// once an audio-only winner is in hand (top score immediately, otherwise
+/// after a short grace window) — a merely fast muxed answer never wins
+/// early, since fast clients tend to be the muxed-only ones. Returns
+/// `None` when yt-dlp is
 /// missing, the URL is not a `YouTube` one, or no client succeeded — callers
 /// then fall back to yt-dlp's own defaults.
 pub(crate) fn pick_player_client(url: &str, format_selector: &str) -> Option<String> {
@@ -74,23 +76,51 @@ pub(crate) fn pick_player_client(url: &str, format_selector: &str) -> Option<Str
     let deadline = Instant::now() + PROBE_TIMEOUT + Duration::from_secs(5);
     let mut best: Option<(String, f64)> = None;
     let mut received = 0;
+    // Early exit: waiting for every probe lets the slowest client gate
+    // playback even after an audio-only winner is in hand. A top score
+    // (audio-only + preferred m4a, >=1500) wins immediately; any
+    // audio-only result (>=1000) wins after a 1.5s grace window for a
+    // better one to land. Muxed-only early answers never trigger this.
+    let mut first_audio_only: Option<Instant> = None;
     loop {
         if received >= PLAYER_CLIENTS.len() {
+            break;
+        }
+        if first_audio_only.is_some_and(|t| t.elapsed() >= Duration::from_millis(1500)) {
             break;
         }
         let remaining = deadline.saturating_duration_since(Instant::now());
         if remaining.is_zero() {
             break;
         }
-        match rx.recv_timeout(remaining) {
+        let wait = match first_audio_only {
+            Some(t) => remaining
+                .min((t + Duration::from_millis(1500)).saturating_duration_since(Instant::now())),
+            None => remaining,
+        };
+        if wait.is_zero() {
+            break;
+        }
+        match rx.recv_timeout(wait) {
             Ok(Some((client, score))) => {
                 received += 1;
+                if score >= 1000.0 {
+                    first_audio_only.get_or_insert_with(Instant::now);
+                }
                 if best.as_ref().is_none_or(|(_, s)| score > *s) {
                     best = Some((client, score));
                 }
+                if best.as_ref().is_some_and(|(_, s)| *s >= 1500.0) {
+                    break;
+                }
             }
             Ok(None) => received += 1,
-            Err(_) => break,
+            Err(std::sync::mpsc::RecvTimeoutError::Timeout) => {
+                if first_audio_only.is_some() {
+                    break;
+                }
+            }
+            Err(std::sync::mpsc::RecvTimeoutError::Disconnected) => break,
         }
     }
     best.map(|(client, _)| client)
@@ -100,9 +130,25 @@ pub(crate) fn pick_player_client(url: &str, format_selector: &str) -> Option<Str
 /// streams/downloads skip the full race when the client still works.
 static CACHED_CLIENT: OnceLock<Mutex<Option<String>>> = OnceLock::new();
 
+fn player_client_path() -> std::path::PathBuf {
+    crate::data::data_path("player_client.txt")
+}
+
+fn persisted_client() -> Option<String> {
+    let text = std::fs::read_to_string(player_client_path()).ok()?;
+    let client = text.trim();
+    PLAYER_CLIENTS
+        .contains(&client)
+        .then(|| client.to_string())
+        .or_else(|| {
+            tracing::warn!("ignoring unknown persisted player client {client:?}");
+            None
+        })
+}
+
 pub(crate) fn cached_client() -> Option<String> {
     CACHED_CLIENT
-        .get_or_init(|| Mutex::new(None))
+        .get_or_init(|| Mutex::new(persisted_client()))
         .lock()
         .ok()
         .and_then(|cached| cached.clone())
@@ -112,12 +158,18 @@ fn remember_client(client: &str) {
     if let Ok(mut cached) = CACHED_CLIENT.get_or_init(|| Mutex::new(None)).lock() {
         *cached = Some(client.to_string());
     }
+    let path = player_client_path();
+    if let Some(dir) = path.parent() {
+        let _ = std::fs::create_dir_all(dir);
+    }
+    let _ = std::fs::write(&path, client);
 }
 
 pub(crate) fn forget_client() {
     if let Ok(mut cached) = CACHED_CLIENT.get_or_init(|| Mutex::new(None)).lock() {
         *cached = None;
     }
+    let _ = std::fs::remove_file(player_client_path());
 }
 
 /// Markers where another player client may succeed: missing format,

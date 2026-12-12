@@ -40,7 +40,7 @@ where
     S: text::IntoFragment<'static>,
 {
     dir.column([text(label).into(), scope_tab_row(dir, items)])
-        .spacing(theme::SPACING_SM)
+        .spacing(theme::spacing_sm())
         .into()
 }
 
@@ -85,7 +85,7 @@ fn lyrics_provider_checkbox(
         .on_toggle(move |enabled| {
             Message::SettingsChanged(SettingsChange::LyricsProviderEnabled(provider, enabled))
         })
-        .spacing(theme::SPACING_MD)
+        .spacing(theme::spacing_md())
         .into()
 }
 
@@ -100,7 +100,7 @@ fn lyrics_section(
                 .copied()
                 .map(|provider| lyrics_provider_checkbox(player, provider)),
         )
-        .spacing(theme::SPACING_SM);
+        .spacing(theme::spacing_sm());
     [default_lyrics_provider_picker(player), toggles.into()]
 }
 
@@ -167,7 +167,7 @@ fn translation_section(
                 )
                 .align_x(player.strings.direction.align())
                 .on_input(Message::TranslationModelsFilterChanged)
-                .padding(theme::SPACING_SM),
+                .padding(theme::spacing_sm()),
             );
             let needle = crate::util::FuzzyQuery::new(&player.translation_models_filter);
             let mut visible = models.iter().filter(|name| needle.matches(name)).peekable();
@@ -220,9 +220,9 @@ fn section<'a>(
 ) -> Element<'a, Message, AppTheme> {
     dir.column([
         section_label(dir, label),
-        dir.column(children).spacing(theme::SPACING_SM).into(),
+        dir.column(children).spacing(theme::spacing_sm()).into(),
     ])
-    .spacing(theme::SPACING_MD)
+    .spacing(theme::spacing_md())
     .into()
 }
 
@@ -233,7 +233,7 @@ fn updates_section(
     let check_on_startup = checkbox(player.config.check_updates_on_startup)
         .label(tr.check_updates_on_startup_lbl)
         .on_toggle(|b| Message::SettingsChanged(SettingsChange::CheckUpdatesOnStartup(b)))
-        .spacing(theme::SPACING_MD)
+        .spacing(theme::spacing_md())
         .into();
     let status: Element<'_, Message, AppTheme> = match &player.update_status {
         crate::app::update::UpdateStatus::Unchecked => Space::new().into(),
@@ -251,7 +251,7 @@ fn updates_section(
                     .on_press(Message::UpdateApp)
                     .into(),
             ])
-            .spacing(theme::SPACING_SM)
+            .spacing(theme::spacing_sm())
             .into(),
         crate::app::update::UpdateStatus::Updating { progress } => {
             let (downloaded, total) = *progress;
@@ -265,7 +265,7 @@ fn updates_section(
                     text(tr.updating).into(),
                     text((tr.percent)(pct)).style(fg_secondary()).into(),
                 ])
-                .spacing(theme::SPACING_SM)
+                .spacing(theme::spacing_sm())
                 .into()
         }
         crate::app::update::UpdateStatus::UpdateApplied { version } => {
@@ -333,7 +333,7 @@ fn provider_checkbox(
         .on_toggle(move |enabled| {
             Message::SettingsChanged(SettingsChange::ProviderEnabled(provider, enabled))
         })
-        .spacing(theme::SPACING_MD);
+        .spacing(theme::spacing_md());
     if labelled {
         toggle.label(player.strings.provider(provider)).into()
     } else {
@@ -359,7 +359,7 @@ fn capability_summary(player: &MusicPlayer, caps: ProviderCaps) -> Element<'_, M
     .filter_map(|(available, label)| available.then_some(label))
     .collect();
     text(format!("{}: {}", tr.capabilities_lbl, labels.join(" · ")))
-        .size(theme::TEXT_SIZE_XS)
+        .size(theme::text_size_xs())
         .style(fg_secondary())
         .into()
 }
@@ -381,11 +381,11 @@ fn providers_section(
                         provider_checkbox(player, provider, true),
                         capability_summary(player, provider.capabilities()),
                     ])
-                    .spacing(theme::SPACING_2XS)
+                    .spacing(theme::spacing_2xs())
                     .into()
                 }),
         )
-        .spacing(theme::SPACING_MD);
+        .spacing(theme::spacing_md());
 
     [
         default_provider_picker(player),
@@ -416,7 +416,7 @@ fn custom_providers_section(player: &MusicPlayer) -> Element<'_, Message, AppThe
                     .style(fg_secondary())
                     .into(),
                 ])
-                .spacing(theme::SPACING_2XS)
+                .spacing(theme::spacing_2xs())
                 .width(Length::Fill);
             let actions = dir
                 .row(
@@ -430,7 +430,7 @@ fn custom_providers_section(player: &MusicPlayer) -> Element<'_, Message, AppThe
                     ]
                     .into_iter(),
                 )
-                .spacing(theme::SPACING_XS);
+                .spacing(theme::spacing_xs());
             dir.row(
                 [
                     provider_checkbox(
@@ -443,7 +443,7 @@ fn custom_providers_section(player: &MusicPlayer) -> Element<'_, Message, AppThe
                 ]
                 .into_iter(),
             )
-            .spacing(theme::SPACING_MD)
+            .spacing(theme::spacing_md())
             .align_y(alignment::Vertical::Center)
             .into()
         }))
@@ -456,7 +456,7 @@ fn custom_providers_section(player: &MusicPlayer) -> Element<'_, Message, AppThe
             |form| custom_provider_form(player, form),
         )]);
 
-    dir.column(children).spacing(theme::SPACING_MD).into()
+    dir.column(children).spacing(theme::spacing_md()).into()
 }
 
 fn custom_provider_form<'a>(
@@ -487,7 +487,7 @@ fn custom_provider_form<'a>(
             ]
             .into_iter(),
         )
-        .spacing(theme::SPACING_XS);
+        .spacing(theme::spacing_xs());
 
     let status = match &form.test {
         ConnectionTest::Idle => None,
@@ -509,7 +509,7 @@ fn custom_provider_form<'a>(
     };
 
     let children = [text(title)
-        .size(theme::TEXT_SIZE_LG)
+        .size(theme::text_size_lg())
         .style(fg_accent())
         .into()]
     .into_iter()
@@ -517,7 +517,7 @@ fn custom_provider_form<'a>(
     .chain([actions.into()])
     .chain(status);
 
-    dir.column(children).spacing(theme::SPACING_SM).into()
+    dir.column(children).spacing(theme::spacing_sm()).into()
 }
 
 fn custom_provider_kind_picker<'a>(
@@ -595,12 +595,12 @@ fn custom_provider_fields<'a>(
             checkbox(s3.path_style)
                 .label(tr.custom_provider_path_style_lbl)
                 .on_toggle(Message::CustomProviderPathStyle)
-                .spacing(theme::SPACING_MD)
+                .spacing(theme::spacing_md())
                 .into(),
             checkbox(s3.public_bucket)
                 .label(tr.custom_provider_public_lbl)
                 .on_toggle(Message::CustomProviderPublicBucket)
-                .spacing(theme::SPACING_MD)
+                .spacing(theme::spacing_md())
                 .into(),
         ],
         CustomProviderConnection::Subsonic(http) | CustomProviderConnection::Jellyfin(http) => {
@@ -642,7 +642,7 @@ pub(super) fn view_settings(player: &MusicPlayer) -> Element<'_, Message, AppThe
 
     let footer = Container::new(
         text(crate::APP_NAME)
-            .size(theme::TEXT_SIZE_XL)
+            .size(theme::text_size_xl())
             .style(fg_accent()),
     )
     .width(Length::Fill)
@@ -651,7 +651,7 @@ pub(super) fn view_settings(player: &MusicPlayer) -> Element<'_, Message, AppThe
     let normalize = checkbox(cfg.volume_normalization)
         .label(tr.normalize_volume_lbl)
         .on_toggle(|b| Message::SettingsChanged(SettingsChange::VolumeNormalization(b)))
-        .spacing(theme::SPACING_MD)
+        .spacing(theme::spacing_md())
         .into();
 
     let download_dir = text_input_row(
@@ -675,7 +675,7 @@ pub(super) fn view_settings(player: &MusicPlayer) -> Element<'_, Message, AppThe
         )))
         .style(fg_secondary());
         dir.column([row, used.into()])
-            .spacing(theme::SPACING_XS)
+            .spacing(theme::spacing_xs())
             .into()
     };
 
@@ -706,13 +706,13 @@ pub(super) fn view_settings(player: &MusicPlayer) -> Element<'_, Message, AppThe
     let stats_toggle = checkbox(cfg.collect_stats)
         .label(tr.stats_collect_lbl)
         .on_toggle(|b| Message::SettingsChanged(SettingsChange::CollectStats(b)))
-        .spacing(theme::SPACING_MD)
+        .spacing(theme::spacing_md())
         .into();
 
     let check_deps_on_startup = checkbox(player.config.check_dep_updates_on_startup)
         .label(tr.check_dep_updates_on_startup_lbl)
         .on_toggle(|b| Message::SettingsChanged(SettingsChange::CheckDepUpdatesOnStartup(b)))
-        .spacing(theme::SPACING_MD)
+        .spacing(theme::spacing_md())
         .into();
 
     let content = dir
@@ -745,7 +745,7 @@ pub(super) fn view_settings(player: &MusicPlayer) -> Element<'_, Message, AppThe
                 [
                     stats_toggle,
                     text(tr.stats_collect_desc)
-                        .size(theme::TEXT_SIZE_SM)
+                        .size(theme::text_size_sm())
                         .style(fg_secondary())
                         .into(),
                     text_button(tr.stats_open)
@@ -769,9 +769,9 @@ pub(super) fn view_settings(player: &MusicPlayer) -> Element<'_, Message, AppThe
                 .on_press(Message::SettingsResetDefaults)
                 .into(),
         ])
-        .spacing(theme::SPACING_XL);
+        .spacing(theme::spacing_xl());
 
-    scrollable(Container::new(content).padding([theme::SPACING_MD, theme::SPACING_XL]))
+    scrollable(Container::new(content).padding([theme::spacing_md(), theme::spacing_xl()]))
         .id(iced::widget::Id::new("settings_scroll"))
         .into()
 }
@@ -805,7 +805,7 @@ fn dep_settings_row(player: &MusicPlayer, kind: DepKind) -> Element<'_, Message,
     let buttons = (update.is_some() || manage.is_some()).then(|| {
         tr.direction
             .row(update_button.into_iter().chain(manage).map(Into::into))
-            .spacing(theme::SPACING_SM)
+            .spacing(theme::spacing_sm())
             .into()
     });
 
@@ -824,7 +824,7 @@ fn dep_settings_row(player: &MusicPlayer, kind: DepKind) -> Element<'_, Message,
             .chain(buttons)
             .chain([status]),
         )
-        .spacing(theme::SPACING_XS)
+        .spacing(theme::spacing_xs())
         .into()
 }
 

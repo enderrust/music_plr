@@ -116,7 +116,7 @@ fn view_pane_header(player: &MusicPlayer, pane: PaneId) -> Element<'_, Message, 
         )
         .into(),
         text(pane_title(player, pane))
-            .size(theme::TEXT_SIZE_SM)
+            .size(theme::text_size_sm())
             .style(fg_secondary())
             .width(Length::Fill)
             .align_x(dir.align())
@@ -124,9 +124,9 @@ fn view_pane_header(player: &MusicPlayer, pane: PaneId) -> Element<'_, Message, 
         header_button(&p, true, icons::CLOSE_ICON, Message::ClosePane(pane)).into(),
     ];
     dir.row(buttons.into_iter())
-        .spacing(theme::SPACING_XS)
+        .spacing(theme::spacing_xs())
         .align_y(alignment::Vertical::Center)
-        .padding([theme::SPACING_XS, theme::SPACING_SM])
+        .padding([theme::spacing_xs(), theme::spacing_sm()])
         .into()
 }
 
@@ -137,13 +137,13 @@ fn header_button(
     on_press: Message,
 ) -> Button<'static, Message, AppTheme> {
     Button::new(
-        icons::icon(icon_data, theme::ICON_SIZE_SM).style(icon_color(if can {
+        icons::icon(icon_data, theme::icon_size_sm()).style(icon_color(if can {
             p.fg
         } else {
             p.fg_muted
         })),
     )
-    .padding(theme::SPACING_XS)
+    .padding(theme::spacing_xs())
     .style(button_style_nav(can))
     .on_press_maybe(can.then_some(on_press))
 }

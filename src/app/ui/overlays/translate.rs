@@ -28,11 +28,11 @@ pub(super) fn view_translate_dialog<'a>(
             .on_input(Message::TranslateLanguageChanged)
             .on_submit(Message::TranslateLanguageSubmit)
             .align_x(tr.direction.align())
-            .padding(theme::SPACING_SM),
+            .padding(theme::spacing_sm()),
     );
     let prompt = iced::widget::text_editor(&dialog.prompt)
         .on_action(Message::TranslatePromptAction)
-        .padding(theme::SPACING_SM)
+        .padding(theme::spacing_sm())
         .height(Length::Fixed(180.0))
         .into();
 
@@ -69,10 +69,10 @@ pub(super) fn view_translate_dialog<'a>(
     };
 
     let children = [
-        text(tr.translate_title).size(theme::TEXT_SIZE_LG).into(),
+        text(tr.translate_title).size(theme::text_size_lg()).into(),
         language,
         text(tr.translate_prompt_lbl)
-            .size(theme::TEXT_SIZE_SM)
+            .size(theme::text_size_sm())
             .style(fg_secondary())
             .into(),
         prompt,
@@ -84,9 +84,9 @@ pub(super) fn view_translate_dialog<'a>(
     view_dialog(
         tr.direction
             .column(children)
-            .spacing(theme::SPACING_MD)
-            .padding(theme::SPACING_MD)
-            .width(theme::DIALOG_WIDTH_LG)
+            .spacing(theme::spacing_md())
+            .padding(theme::spacing_md())
+            .width(theme::dialog_width_lg())
             .into(),
         Message::CloseDialog,
     )

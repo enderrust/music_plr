@@ -134,7 +134,7 @@ pub fn section_label<'a>(
     dir: Direction,
     label: impl text::IntoFragment<'a>,
 ) -> Element<'a, Message, AppTheme> {
-    dir.leading(text(label).size(theme::TEXT_SIZE_LG).style(fg_accent()))
+    dir.leading(text(label).size(theme::text_size_lg()).style(fg_accent()))
 }
 
 pub fn inner_row_layout<'a>(
@@ -153,23 +153,23 @@ pub fn inner_row_layout<'a>(
             Column::with_children(
                 std::iter::once(
                     text(title)
-                        .size(theme::TEXT_SIZE_MD)
+                        .size(theme::text_size_md())
                         .width(Length::Fill)
                         .align_x(align)
                         .into(),
                 )
                 .chain(subtitle),
             )
-            .spacing(theme::SPACING_2XS)
+            .spacing(theme::spacing_2xs())
             .align_x(align)
             .into(),
             trailing,
         ]
         .into_iter(),
     )
-    .spacing(theme::SPACING_SM)
+    .spacing(theme::spacing_sm())
     .align_y(alignment::Vertical::Center)
-    .padding([theme::SPACING_XS, theme::SPACING_SM])
+    .padding([theme::spacing_xs(), theme::spacing_sm()])
 }
 
 /// Wraps row content in a container with an optional fixed height and
@@ -182,19 +182,20 @@ pub fn track_row<'a>(
     id: Option<Id>,
     border: Option<Color>,
 ) -> Container<'a, Message, AppTheme> {
-    let container = Container::new(content)
-        .height(theme::ROW_HEIGHT)
-        .style(move |_: &AppTheme| container::Style {
-            background: Some(bg.into()),
-            border: border.map_or(iced::border::Border::default(), |color| {
-                iced::border::Border {
-                    width: 1.0,
-                    color,
-                    radius: 0.0.into(),
-                }
-            }),
-            ..Default::default()
-        });
+    let container =
+        Container::new(content)
+            .height(theme::row_height())
+            .style(move |_: &AppTheme| container::Style {
+                background: Some(bg.into()),
+                border: border.map_or(iced::border::Border::default(), |color| {
+                    iced::border::Border {
+                        width: 1.0,
+                        color,
+                        radius: 0.0.into(),
+                    }
+                }),
+                ..Default::default()
+            });
     if let Some(id) = id {
         container.id(id)
     } else {
@@ -204,9 +205,9 @@ pub fn track_row<'a>(
 
 pub fn leading_number(index: usize) -> Element<'static, Message, AppTheme> {
     text((index + 1).to_string())
-        .size(theme::TEXT_SIZE_SM)
+        .size(theme::text_size_sm())
         .style(fg_secondary())
-        .width(theme::TRACK_LEADING_WIDTH)
+        .width(theme::track_leading_width())
         .center()
         .into()
 }
@@ -220,10 +221,10 @@ pub fn empty_state<'a>(msg: impl text::IntoFragment<'a>) -> Element<'a, Message,
 pub fn loading_state<'a>(msg: impl text::IntoFragment<'a>) -> Element<'a, Message, AppTheme> {
     iced::widget::Container::new(
         iced::widget::Column::with_children([
-            spinner(theme::SPINNER_SIZE),
+            spinner(theme::spinner_size()),
             text::Text::new(msg).style(fg_secondary()).into(),
         ])
-        .spacing(theme::SPACING_SM)
+        .spacing(theme::spacing_sm())
         .align_x(alignment::Horizontal::Center),
     )
     .center(Length::Fill)
@@ -234,8 +235,8 @@ pub fn scope_button(
     label: impl text::IntoFragment<'static>,
     selected: bool,
 ) -> Button<'static, Message, AppTheme> {
-    Button::new(text(label).size(theme::TEXT_SIZE_SM))
-        .padding([theme::SPACING_XS, theme::SPACING_SM])
+    Button::new(text(label).size(theme::text_size_sm()))
+        .padding([theme::spacing_xs(), theme::spacing_sm()])
         .style(button_style_scope(selected))
 }
 
@@ -244,8 +245,8 @@ pub fn scope_button(
 /// `on_press` is `None` while no query can run (blank query, or one already
 /// in flight), which renders it disabled.
 pub fn search_button(on_press: Option<Message>) -> Button<'static, Message, AppTheme> {
-    Button::new(icons::icon(icons::SEARCH_ICON, theme::ICON_SIZE_LG).style(icon_style_primary()))
-        .padding(theme::SPACING_SM)
+    Button::new(icons::icon(icons::SEARCH_ICON, theme::icon_size_lg()).style(icon_style_primary()))
+        .padding(theme::spacing_sm())
         .style(button_style_primary())
         .on_press_maybe(on_press)
 }
@@ -262,7 +263,7 @@ where
     let tabs = items
         .map(|(label, selected, on_press)| scope_button(label, selected).on_press(on_press).into());
     dir.row(tabs)
-        .spacing(theme::SPACING_XS)
+        .spacing(theme::spacing_xs())
         .wrap()
         .align_x(dir.align())
         .into()
@@ -283,11 +284,11 @@ where
             .on_press_maybe(on_press)
             .into()
     });
-    scrollable(Row::with_children(tabs).spacing(theme::SPACING_XS))
+    scrollable(Row::with_children(tabs).spacing(theme::spacing_xs()))
         .direction(scrollable::Direction::Horizontal(
             scrollable::Scrollbar::new()
-                .width(theme::SPACING_XXS)
-                .scroller_width(theme::SPACING_XXS),
+                .width(theme::spacing_xxs())
+                .scroller_width(theme::spacing_xxs()),
         ))
         .into()
 }
@@ -300,7 +301,7 @@ pub fn play_pause_button(is_playing: bool) -> Button<'static, Message, AppTheme>
             } else {
                 icons::PLAY_ICON
             },
-            theme::ICON_SIZE_LG,
+            theme::icon_size_lg(),
         )
         .style(icon_style_primary()),
     )
@@ -309,10 +310,10 @@ pub fn play_pause_button(is_playing: bool) -> Button<'static, Message, AppTheme>
 
 pub fn toggle_bookmark_button(is_saved: bool) -> Button<'static, Message, AppTheme> {
     Button::new(
-        icons::icon(icons::BOOKMARK_ICON, theme::ICON_SIZE_SM)
+        icons::icon(icons::BOOKMARK_ICON, theme::icon_size_sm())
             .style(icon_style_playbar_button(is_saved)),
     )
-    .padding(theme::SPACING_SM)
+    .padding(theme::spacing_sm())
     .style(button_style_scope(is_saved))
 }
 
@@ -338,11 +339,11 @@ pub fn subtitle_artists<'a>(
     let children = track.artists.iter().enumerate().flat_map(|(index, name)| {
         let separator = (index > 0).then(|| {
             text(", ")
-                .size(theme::TEXT_SIZE_SM)
+                .size(theme::text_size_sm())
                 .style(fg_secondary())
                 .into()
         });
-        let name_element = text(name).size(theme::TEXT_SIZE_SM);
+        let name_element = text(name).size(theme::text_size_sm());
         let name_element: Element<'a, Message, AppTheme> = match track.artist_target(index) {
             Some((id, source)) => link_button(name_element)
                 .on_press(Message::OpenArtist {
@@ -367,7 +368,7 @@ fn raw_input<'a>(
 ) -> text_input::TextInput<'a, Message, AppTheme> {
     text_input(placeholder, value)
         .align_x(dir.align())
-        .padding([theme::SPACING_SM, theme::SPACING_MD])
+        .padding([theme::spacing_sm(), theme::spacing_md()])
 }
 
 fn labeled<'a>(
@@ -377,11 +378,11 @@ fn labeled<'a>(
 ) -> Element<'a, Message, AppTheme> {
     dir.column([
         Container::new(text(label))
-            .padding([0.0, theme::SPACING_XS])
+            .padding([0.0, theme::spacing_xs()])
             .into(),
         element,
     ])
-    .spacing(theme::SPACING_XS)
+    .spacing(theme::spacing_xs())
     .into()
 }
 
@@ -459,11 +460,11 @@ pub fn dep_progress_bar(
     Column::with_children([
         bar.into(),
         text((tr.percent)(pct))
-            .size(theme::TEXT_SIZE_XS)
+            .size(theme::text_size_xs())
             .style(fg_secondary())
             .into(),
     ])
-    .spacing(theme::SPACING_XS)
+    .spacing(theme::spacing_xs())
     .into()
 }
 
@@ -499,7 +500,7 @@ pub fn dep_status_text(
 pub fn dialog_button(
     label: impl text::IntoFragment<'static>,
 ) -> Button<'static, Message, AppTheme> {
-    Button::new(Container::new(text(label)).center_x(Length::Fill)).padding(theme::SPACING_SM)
+    Button::new(Container::new(text(label)).center_x(Length::Fill)).padding(theme::spacing_sm())
 }
 
 pub fn dialog_button_row(
@@ -507,12 +508,12 @@ pub fn dialog_button_row(
     buttons: impl DoubleEndedIterator<Item = Element<'static, Message, AppTheme>>,
 ) -> Row<'static, Message, AppTheme> {
     dir.row(buttons)
-        .spacing(theme::SPACING_SM)
+        .spacing(theme::spacing_sm())
         .align_y(alignment::Vertical::Center)
 }
 
 pub fn text_button(label: impl text::IntoFragment<'static>) -> Button<'static, Message, AppTheme> {
-    Button::new(text(label)).padding([theme::SPACING_XS, theme::SPACING_MD])
+    Button::new(text(label)).padding([theme::spacing_xs(), theme::spacing_md()])
 }
 
 pub fn icon_button(
@@ -520,11 +521,11 @@ pub fn icon_button(
     size: f32,
     style: impl Fn(&AppTheme, svg::Status) -> svg::Style + 'static,
 ) -> Button<'static, Message, AppTheme> {
-    Button::new(icons::icon(icon_data, size).style(style)).padding(theme::SPACING_2XS)
+    Button::new(icons::icon(icon_data, size).style(style)).padding(theme::spacing_2xs())
 }
 
 pub fn icon_button_delete() -> Button<'static, Message, AppTheme> {
-    icon_button(icons::DELETE_ICON, theme::ICON_SIZE_MD, icon_style_fg())
+    icon_button(icons::DELETE_ICON, theme::icon_size_md(), icon_style_fg())
         .style(button_style_danger())
 }
 
@@ -540,7 +541,7 @@ pub fn playbar_toggle_button_unsized(
 ) -> Button<'static, Message, AppTheme> {
     icon_button(
         icon_data,
-        theme::ICON_SIZE_MD,
+        theme::icon_size_md(),
         icon_style_playbar_button(active),
     )
     .style(button_style_playbar(active))
@@ -551,14 +552,9 @@ pub fn playbar_toggle_button(
     active: bool,
 ) -> Button<'static, Message, AppTheme> {
     playbar_toggle_button_unsized(icon_data, active)
-        .width(theme::QUEUE_BTN_WIDTH)
-        .height(theme::QUEUE_BTN_WIDTH)
+        .width(theme::queue_btn_width())
+        .height(theme::queue_btn_width())
 }
-
-/// Width of one square art card and of its picture, shared by every card shelf
-/// (an artist page's sections, the Home feed's rails).
-pub const CARD_WIDTH: f32 = 140.0;
-pub const CARD_IMAGE_SIZE: f32 = 120.0;
 
 /// A horizontal shelf of cards: the row in a sideways scrollable that reports
 /// its own offset, so a card's right-click can be mapped back to window
@@ -569,8 +565,8 @@ where
 {
     scrollable(
         Row::with_children(cards)
-            .spacing(theme::SPACING_MD)
-            .padding([theme::SPACING_SM, theme::SPACING_XL]),
+            .spacing(theme::spacing_md())
+            .padding([theme::spacing_sm(), theme::spacing_xl()]),
     )
     .id(super::card_row_id(pane, rail))
     .direction(scrollable::Direction::Horizontal(
@@ -593,8 +589,8 @@ fn card_body<'a>(
     let body = [
         image,
         text(title)
-            .size(theme::TEXT_SIZE_SM)
-            .width(CARD_WIDTH)
+            .size(theme::text_size_sm())
+            .width(theme::card_width())
             .wrapping(text::Wrapping::Word)
             .style(title_style)
             .into(),
@@ -602,13 +598,13 @@ fn card_body<'a>(
     .into_iter()
     .chain((!trimmed_subtitle.is_empty()).then(|| {
         text(trimmed_subtitle.to_string())
-            .size(theme::TEXT_SIZE_XS)
+            .size(theme::text_size_xs())
             .style(fg_secondary())
             .into()
     }));
-    Container::new(Column::with_children(body).spacing(theme::SPACING_2XS))
-        .padding(theme::SPACING_2XS)
-        .width(CARD_WIDTH)
+    Container::new(Column::with_children(body).spacing(theme::spacing_2xs()))
+        .padding(theme::spacing_2xs())
+        .width(theme::card_width())
 }
 
 /// One square art card on a shelf: picture with title and subtitle underneath.
@@ -635,7 +631,8 @@ pub fn art_card<'a>(
     );
     let hot = is_hovered || is_dragging_this;
     let thumb_path = player.thumbnail_index.get(card.provider, card.id);
-    let image = Container::new(thumbnail(CARD_IMAGE_SIZE, thumb_path)).height(CARD_IMAGE_SIZE);
+    let image = Container::new(thumbnail(theme::card_image_size(), thumb_path))
+        .height(theme::card_image_size());
     let body = card_body(image.into(), title, subtitle, move |t: &AppTheme| {
         iced::widget::text::Style {
             color: Some(if hot {

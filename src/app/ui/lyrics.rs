@@ -132,7 +132,7 @@ fn view_note_block(pane: PaneId, lyrics_state: &LyricsState) -> Element<'_, Mess
                 selection: p.accent.scale_alpha(0.4),
             }
         })
-        .padding([theme::SPACING_MD, theme::SPACING_LG])
+        .padding([theme::spacing_md(), theme::spacing_lg()])
         .height(Length::Shrink)
         .into()
 }
@@ -148,11 +148,11 @@ fn view_corner_button<'a>(
                 border: Border {
                     width: 0.0,
                     color: Color::TRANSPARENT,
-                    radius: corner_radius(0.0, theme::RADIUS_MD, 0.0, 0.0),
+                    radius: corner_radius(0.0, theme::radius_md(), 0.0, 0.0),
                 },
                 ..Default::default()
             })
-            .padding(theme::SPACING_SM),
+            .padding(theme::spacing_sm()),
     ))
     .width(Length::Fill)
     .height(Length::Fill)
@@ -179,7 +179,7 @@ fn view_custom_editor<'a>(
                 selection: p.accent.scale_alpha(0.4),
             }
         })
-        .padding(theme::SPACING_LG)
+        .padding(theme::spacing_lg())
         .height(Length::Fill);
 
     let save_btn = dialog_button(player.strings.save)
@@ -204,22 +204,22 @@ fn view_custom_editor<'a>(
             iced::widget::text_input(player.strings.lyrics_name, &lyrics_state.edit_name)
                 .on_input(move |s| Message::CustomLyricsNameChanged(pane, s))
                 .align_x(dir.align())
-                .padding([theme::SPACING_SM, theme::SPACING_MD]),
+                .padding([theme::spacing_sm(), theme::spacing_md()]),
         ))
-        .padding([0.0, theme::SPACING_XS])
+        .padding([0.0, theme::spacing_xs()])
         .into(),
         text(player.strings.lyrics_editor_hint)
-            .size(theme::TEXT_SIZE_SM)
+            .size(theme::text_size_sm())
             .style(fg_secondary())
             .into(),
         Container::new(editor).height(Length::Fill).into(),
         dir.row(buttons)
-            .spacing(theme::SPACING_SM)
+            .spacing(theme::spacing_sm())
             .align_y(alignment::Vertical::Center)
             .into(),
     ])
-    .spacing(theme::SPACING_MD)
-    .padding(theme::SPACING_MD)
+    .spacing(theme::spacing_md())
+    .padding(theme::spacing_md())
     .into()
 }
 
@@ -259,15 +259,15 @@ fn view_translation_row<'a>(
         dir.row(
             [
                 text(player.strings.lyrics_translations)
-                    .size(theme::TEXT_SIZE_SM)
+                    .size(theme::text_size_sm())
                     .style(fg_secondary())
                     .into(),
                 dir.trailing(row),
             ]
             .into_iter(),
         )
-        .spacing(theme::SPACING_SM)
-        .padding([0.0, theme::SPACING_SM])
+        .spacing(theme::spacing_sm())
+        .padding([0.0, theme::spacing_sm()])
         .align_y(alignment::Vertical::Center)
         .into(),
     )
@@ -336,8 +336,8 @@ fn view_bottom_controls<'a>(
 
     let dir = player.strings.direction;
     dir.row([dir.leading(provider_row), dir.trailing(picker)].into_iter())
-        .spacing(theme::SPACING_SM)
-        .padding(theme::SPACING_SM)
+        .spacing(theme::spacing_sm())
+        .padding(theme::spacing_sm())
         .align_y(alignment::Vertical::Center)
 }
 
@@ -370,7 +370,7 @@ fn view_select_editor(
                 selection: p.accent.scale_alpha(0.4),
             }
         })
-        .padding(theme::SPACING_LG)
+        .padding(theme::spacing_lg())
         .into()
 }
 
@@ -380,11 +380,11 @@ fn view_plain_notes(
     picked: Option<usize>,
 ) -> Element<'_, Message, AppTheme> {
     let rows = lines.iter().enumerate().map(|(i, line)| {
-        let centered = Container::new(text(line).size(theme::TEXT_SIZE_LG).style(fg_secondary()))
+        let centered = Container::new(text(line).size(theme::text_size_lg()).style(fg_secondary()))
             .center(Length::Fill);
 
         Button::new(centered)
-            .padding([theme::SPACING_SM, theme::SPACING_LG])
+            .padding([theme::spacing_sm(), theme::spacing_lg()])
             .style(button_style_panel_item(picked == Some(i)))
             .on_press(Message::SelectLyricLine(pane, i))
             .into()
@@ -392,8 +392,8 @@ fn view_plain_notes(
 
     scrollable(
         Column::with_children(rows)
-            .spacing(theme::SPACING_SM)
-            .padding(theme::SPACING_LG),
+            .spacing(theme::spacing_sm())
+            .padding(theme::spacing_lg()),
     )
     .into()
 }
@@ -408,11 +408,11 @@ fn view_synced(
         let is_active = scrolled == Some(i);
 
         let centered =
-            Container::new(text(&line.text).size(theme::TEXT_SIZE_XL)).center(Length::Fill);
+            Container::new(text(&line.text).size(theme::text_size_xl())).center(Length::Fill);
 
         Some(
             Button::new(centered)
-                .padding([theme::SPACING_SM, theme::SPACING_LG])
+                .padding([theme::spacing_sm(), theme::spacing_lg()])
                 .style(button_style_panel_item(is_active))
                 .on_press(Message::LyricsLineClicked(pane, secs))
                 .into(),
@@ -421,8 +421,8 @@ fn view_synced(
 
     scrollable(
         Column::with_children(lines)
-            .spacing(theme::SPACING_SM)
-            .padding(theme::SPACING_LG),
+            .spacing(theme::spacing_sm())
+            .padding(theme::spacing_lg()),
     )
     .id(lyrics_scroll_id(pane))
     .on_scroll(move |vp| Message::LyricsScrolled {

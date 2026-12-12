@@ -17,7 +17,7 @@
 //! `current` flag is correctly scoped — and the only id'd `Container`s in the
 //! tree are list rows (sidebar playlist, sidebar server playlists, library, and
 //! search-history rows), so nothing else is captured. The track/queue/recent lists are virtualized and
-//! uniform-height, so they use `ROW_HEIGHT` for drop math instead and don't
+//! uniform-height, so they use `row_height()` for drop math instead and don't
 //! need `rows`.
 //! The global search `text_input` (id `SEARCH_INPUT_ID`) is captured via the
 //! `text_input` callback so its bounds can hit-test the search-history

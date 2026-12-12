@@ -28,18 +28,20 @@ pub(super) fn view_delete_confirm(tr: &crate::i18n::Strings) -> Element<'_, Mess
 
     view_dialog(
         Column::with_children([
-            text(tr.delete_playlist_q).size(theme::TEXT_SIZE_LG).into(),
+            text(tr.delete_playlist_q)
+                .size(theme::text_size_lg())
+                .into(),
             text(tr.tracks_wont_be_deleted).style(fg_secondary()).into(),
             tr.direction
                 .row([cancel_btn.into(), delete_btn.into()].into_iter())
-                .spacing(theme::SPACING_XL)
+                .spacing(theme::spacing_xl())
                 .align_y(alignment::Vertical::Center)
                 .into(),
         ])
-        .width(theme::DIALOG_WIDTH)
+        .width(theme::dialog_width())
         .align_x(alignment::Horizontal::Center)
-        .spacing(theme::SPACING_LG)
-        .padding(theme::SPACING_XL)
+        .spacing(theme::spacing_lg())
+        .padding(theme::spacing_xl())
         .into(),
         Message::CloseDialog,
     )
@@ -59,7 +61,7 @@ pub(super) fn view_server_playlist_name<'a>(
             .on_input(Message::ServerPlaylistNameChanged)
             .on_submit(Message::SubmitServerPlaylistName)
             .align_x(dir.align())
-            .padding(theme::SPACING_SM)
+            .padding(theme::spacing_sm())
             .width(Length::Fill),
     );
 
@@ -72,20 +74,20 @@ pub(super) fn view_server_playlist_name<'a>(
 
     view_dialog(
         Column::with_children([
-            text(tr.playlists).size(theme::TEXT_SIZE_LG).into(),
+            text(tr.playlists).size(theme::text_size_lg()).into(),
             text(tr.provider(dialog.provider))
                 .style(fg_secondary())
                 .into(),
             input,
             dir.row([cancel_btn.into(), save_btn.into()].into_iter())
-                .spacing(theme::SPACING_XL)
+                .spacing(theme::spacing_xl())
                 .align_y(alignment::Vertical::Center)
                 .into(),
         ])
-        .width(theme::DIALOG_WIDTH)
+        .width(theme::dialog_width())
         .align_x(alignment::Horizontal::Center)
-        .spacing(theme::SPACING_LG)
-        .padding(theme::SPACING_XL)
+        .spacing(theme::spacing_lg())
+        .padding(theme::spacing_xl())
         .into(),
         Message::CloseDialog,
     )
@@ -105,7 +107,9 @@ pub(super) fn view_server_playlist_delete<'a>(
 
     view_dialog(
         Column::with_children([
-            text(tr.delete_playlist_q).size(theme::TEXT_SIZE_LG).into(),
+            text(tr.delete_playlist_q)
+                .size(theme::text_size_lg())
+                .into(),
             text(dialog.name.as_str()).style(fg_secondary()).into(),
             text(format!(
                 "{} \u{00b7} {}",
@@ -115,14 +119,14 @@ pub(super) fn view_server_playlist_delete<'a>(
             .style(fg_secondary())
             .into(),
             dir.row([cancel_btn.into(), delete_btn.into()].into_iter())
-                .spacing(theme::SPACING_XL)
+                .spacing(theme::spacing_xl())
                 .align_y(alignment::Vertical::Center)
                 .into(),
         ])
-        .width(theme::DIALOG_WIDTH)
+        .width(theme::dialog_width())
         .align_x(alignment::Horizontal::Center)
-        .spacing(theme::SPACING_LG)
-        .padding(theme::SPACING_XL)
+        .spacing(theme::spacing_lg())
+        .padding(theme::spacing_xl())
         .into(),
         Message::CloseDialog,
     )

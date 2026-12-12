@@ -28,7 +28,7 @@ pub const QUEUE_RECENT_LIST_ID: Id = Id::new("queue_recent_list");
 
 pub(super) fn view_queue_panel(player: &MusicPlayer) -> Element<'_, Message, AppTheme> {
     let queue_width =
-        (player.window_size.width * theme::QUEUE_WIDTH_RATIO).max(theme::QUEUE_MIN_WIDTH);
+        (player.window_size.width * theme::queue_width_ratio()).max(theme::queue_min_width());
 
     let tab_bar = Container::new(view_queue_tabs(player))
         .width(Length::Fill)
@@ -64,8 +64,8 @@ fn view_queue_tabs(player: &MusicPlayer) -> Element<'_, Message, AppTheme> {
         ]
         .into_iter(),
     )
-    .spacing(theme::SPACING_SM)
-    .padding(theme::SPACING_SM)
+    .spacing(theme::spacing_sm())
+    .padding(theme::spacing_sm())
     .into()
 }
 
@@ -81,15 +81,15 @@ fn queue_tab<'a>(
         player.strings.direction.leading(
             dir.row(
                 [
-                    icons::icon(icons::MUSIC_ICON, theme::ICON_SIZE_SM)
+                    icons::icon(icons::MUSIC_ICON, theme::icon_size_sm())
                         .style(icon_style_tab(active))
                         .into(),
                     text(label).into(),
                 ]
                 .into_iter(),
             )
-            .spacing(theme::SPACING_SM)
-            .padding([theme::SPACING_SM, theme::SPACING_MD])
+            .spacing(theme::spacing_sm())
+            .padding([theme::spacing_sm(), theme::spacing_md()])
             .align_y(alignment::Vertical::Center),
         ),
     )
@@ -119,17 +119,17 @@ pub fn now_playing_source_label<'a>(
 
 pub(super) fn section_text(label: &str) -> Element<'_, Message, AppTheme> {
     text(label)
-        .size(theme::TEXT_SIZE_XS)
+        .size(theme::text_size_xs())
         .style(fg_accent())
         .into()
 }
 
 fn view_queue_tab(player: &MusicPlayer) -> Element<'_, Message, AppTheme> {
-    const NOW_PLAYING_PADDING: Padding = Padding {
+    let now_playing_padding = Padding {
         top: 0.0,
-        right: theme::SPACING_MD,
-        bottom: theme::SPACING_XS,
-        left: theme::SPACING_MD,
+        right: theme::spacing_md(),
+        bottom: theme::spacing_xs(),
+        left: theme::spacing_md(),
     };
     let tr = player.strings;
     let dir = tr.direction;
@@ -141,7 +141,7 @@ fn view_queue_tab(player: &MusicPlayer) -> Element<'_, Message, AppTheme> {
         .map_or_else(
             || {
                 Container::new(section_text(tr.now_playing))
-                    .padding(NOW_PLAYING_PADDING)
+                    .padding(now_playing_padding)
                     .width(Length::Fill)
                     .align_x(dir.align())
                     .into()
@@ -150,14 +150,14 @@ fn view_queue_tab(player: &MusicPlayer) -> Element<'_, Message, AppTheme> {
                 dir.row(
                     [
                         section_text(tr.now_playing_from),
-                        link_button(text(source).size(theme::TEXT_SIZE_XS))
+                        link_button(text(source).size(theme::text_size_xs()))
                             .on_press(Message::RevealNowPlaying)
                             .into(),
                     ]
                     .into_iter(),
                 )
-                .spacing(theme::SPACING_XS)
-                .padding(NOW_PLAYING_PADDING)
+                .spacing(theme::spacing_xs())
+                .padding(now_playing_padding)
                 .align_y(alignment::Vertical::Center)
                 .into()
             },
@@ -167,10 +167,10 @@ fn view_queue_tab(player: &MusicPlayer) -> Element<'_, Message, AppTheme> {
         || {
             Container::new(
                 text(tr.no_track_playing)
-                    .size(theme::TEXT_SIZE_SM)
+                    .size(theme::text_size_sm())
                     .style(fg_secondary()),
             )
-            .padding(theme::SPACING_MD)
+            .padding(theme::spacing_md())
             .width(Length::Fill)
             .align_x(dir.align())
             .into()
@@ -183,7 +183,7 @@ fn view_queue_tab(player: &MusicPlayer) -> Element<'_, Message, AppTheme> {
                 TrackPos::new(0, QUEUE_PANE_ID),
                 false,
             ))
-            .height(theme::ROW_HEIGHT)
+            .height(theme::row_height())
             .into()
         },
     );
@@ -198,10 +198,10 @@ fn view_queue_tab(player: &MusicPlayer) -> Element<'_, Message, AppTheme> {
     let up_next: Element<'_, Message, AppTheme> = if upcoming.is_empty() {
         Container::new(
             text(tr.no_more_tracks_in_queue)
-                .size(theme::TEXT_SIZE_SM)
+                .size(theme::text_size_sm())
                 .style(fg_secondary()),
         )
-        .padding(theme::SPACING_MD)
+        .padding(theme::spacing_md())
         .width(Length::Fill)
         .align_x(dir.align())
         .into()
@@ -216,7 +216,7 @@ fn view_queue_tab(player: &MusicPlayer) -> Element<'_, Message, AppTheme> {
             .style(move |theme: &AppTheme| rule::Style {
                 color: theme.palette.fg_muted,
                 radius: 0.into(),
-                fill_mode: rule::FillMode::Padded(theme::SPACING_MD as u16),
+                fill_mode: rule::FillMode::Padded(theme::spacing_md() as u16),
                 snap: true,
             })
             .into(),
@@ -236,20 +236,20 @@ fn up_next_header(tr: &Strings, can_shuffle: bool) -> Element<'_, Message, AppTh
                 [
                     up_next_text,
                     Space::new().width(Length::Fill).into(),
-                    icon_button(icons::SHUFFLE_ICON, theme::ICON_SIZE_SM, icon_style_fg())
+                    icon_button(icons::SHUFFLE_ICON, theme::icon_size_sm(), icon_style_fg())
                         .on_press(Message::ShuffleQueue)
                         .into(),
                 ]
                 .into_iter(),
             )
-            .spacing(theme::SPACING_XS)
+            .spacing(theme::spacing_xs())
             .align_y(alignment::Vertical::Center)
             .into()
     } else {
         up_next_text
     })
     .align_x(tr.direction.align())
-    .padding([theme::SPACING_XS, theme::SPACING_MD])
+    .padding([theme::spacing_xs(), theme::spacing_md()])
     .width(Length::Fill)
     .into()
 }

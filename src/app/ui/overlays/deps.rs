@@ -33,7 +33,7 @@ pub(super) fn view_dependency_dialog<'a>(
     let rows = missing
         .then(|| {
             [
-                text(tr.deps_title).size(theme::TEXT_SIZE_LG).into(),
+                text(tr.deps_title).size(theme::text_size_lg()).into(),
                 text(tr.deps_intro).style(fg_secondary()).into(),
                 scrollable(
                     Column::with_children(
@@ -42,7 +42,7 @@ pub(super) fn view_dependency_dialog<'a>(
                             .iter()
                             .map(|&kind| dep_checkbox_row(player, dialog, kind)),
                     )
-                    .spacing(theme::SPACING_SM),
+                    .spacing(theme::spacing_sm()),
                 )
                 .into(),
             ]
@@ -54,7 +54,7 @@ pub(super) fn view_dependency_dialog<'a>(
                 .then(|| {
                     [
                         text(tr.deps_found_section_title)
-                            .size(theme::TEXT_SIZE_LG)
+                            .size(theme::text_size_lg())
                             .into(),
                         text(tr.deps_found_section_intro)
                             .style(fg_secondary())
@@ -66,7 +66,7 @@ pub(super) fn view_dependency_dialog<'a>(
                                     .iter()
                                     .map(|&kind| dep_checkbox_row(player, dialog, kind)),
                             )
-                            .spacing(theme::SPACING_SM),
+                            .spacing(theme::spacing_sm()),
                         )
                         .into(),
                     ]
@@ -95,9 +95,9 @@ pub(super) fn view_dependency_dialog<'a>(
     let content = tr
         .direction
         .column(children)
-        .spacing(theme::SPACING_MD)
-        .padding(theme::SPACING_MD)
-        .width(theme::DIALOG_WIDTH_LG);
+        .spacing(theme::spacing_md())
+        .padding(theme::spacing_md())
+        .width(theme::dialog_width_lg());
 
     view_dialog(content.into(), Message::DepDismiss)
 }
@@ -123,7 +123,7 @@ fn dep_checkbox_row<'a>(
             ]
             .into_iter(),
         )
-        .spacing(theme::SPACING_SM)
+        .spacing(theme::spacing_sm())
         .align_y(alignment::Vertical::Center);
 
     let version = op.and_then(|o| o.version.as_deref()).map(|version| {
@@ -141,6 +141,6 @@ fn dep_checkbox_row<'a>(
 
     tr.direction
         .column(rows.into_iter().chain(version).chain(status))
-        .spacing(theme::SPACING_XS)
+        .spacing(theme::spacing_xs())
         .into()
 }

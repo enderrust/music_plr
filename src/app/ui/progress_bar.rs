@@ -13,13 +13,11 @@ use iced::{
 use iced_core::Renderer as _;
 
 use super::Message;
-use crate::theme::AppTheme;
+use crate::theme::{self, AppTheme};
 
 /// Redraw cadence while playing; draw-only, no view rebuilds.
 const FRAME_MS: u64 = 100;
-const RAIL_HEIGHT: f32 = 4.0;
 const HANDLE_RADIUS: f32 = 7.0;
-const BAR_HEIGHT: f32 = 20.0;
 /// Minimum fraction change that emits a seek while dragging.
 const SEEK_QUANTUM: f32 = 0.005;
 
@@ -88,7 +86,7 @@ impl Widget<Message, AppTheme, iced::Renderer> for ProgressBar {
     }
 
     fn size(&self) -> Size<Length> {
-        Size::new(Length::Fill, Length::Fixed(BAR_HEIGHT))
+        Size::new(Length::Fill, Length::Fixed(theme::bar_height()))
     }
 
     fn layout(
@@ -97,7 +95,11 @@ impl Widget<Message, AppTheme, iced::Renderer> for ProgressBar {
         _renderer: &iced::Renderer,
         limits: &layout::Limits,
     ) -> layout::Node {
-        layout::Node::new(limits.resolve(Length::Fill, Length::Fixed(BAR_HEIGHT), Size::ZERO))
+        layout::Node::new(limits.resolve(
+            Length::Fill,
+            Length::Fixed(theme::bar_height()),
+            Size::ZERO,
+        ))
     }
 
     fn update(
@@ -182,14 +184,14 @@ impl Widget<Message, AppTheme, iced::Renderer> for ProgressBar {
         let mut rail = |x: f32, w: f32, color: iced::Color| {
             frame.fill(
                 &canvas::Path::rectangle(
-                    iced::Point::new(x, cy - RAIL_HEIGHT / 2.0),
-                    Size::new(w, RAIL_HEIGHT),
+                    iced::Point::new(x, cy - theme::rail_height() / 2.0),
+                    Size::new(w, theme::rail_height()),
                 ),
                 color,
             );
             for cx in [x, x + w] {
                 frame.fill(
-                    &canvas::Path::circle(iced::Point::new(cx, cy), RAIL_HEIGHT / 2.0),
+                    &canvas::Path::circle(iced::Point::new(cx, cy), theme::rail_height() / 2.0),
                     color,
                 );
             }

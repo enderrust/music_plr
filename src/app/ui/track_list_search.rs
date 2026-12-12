@@ -35,19 +35,23 @@ pub(super) fn track_list_search(
             .id(TRACK_LIST_SEARCH_ID)
             .on_input(Message::TrackListSearchInput)
             .align_x(dir.align())
-            .padding([theme::SPACING_XS, theme::SPACING_SM]),
+            .padding([theme::spacing_xs(), theme::spacing_sm()]),
     );
 
-    let prev = icon_button(icons::CHEVRON_UP_ICON, theme::ICON_SIZE_MD, icon_style_fg())
-        .on_press(Message::TrackListSearchPrev);
+    let prev = icon_button(
+        icons::CHEVRON_UP_ICON,
+        theme::icon_size_md(),
+        icon_style_fg(),
+    )
+    .on_press(Message::TrackListSearchPrev);
     let next = icon_button(
         icons::CHEVRON_DOWN_ICON,
-        theme::ICON_SIZE_MD,
+        theme::icon_size_md(),
         icon_style_fg(),
     )
     .on_press(Message::TrackListSearchNext);
 
-    let close = icon_button(icons::CLOSE_ICON, theme::ICON_SIZE_MD, icon_style_fg())
+    let close = icon_button(icons::CLOSE_ICON, theme::icon_size_md(), icon_style_fg())
         .on_press(Message::TrackListSearchClose);
 
     let bar = dir
@@ -61,12 +65,12 @@ pub(super) fn track_list_search(
             ]
             .into_iter(),
         )
-        .spacing(theme::SPACING_SM)
+        .spacing(theme::spacing_sm())
         .align_y(alignment::Vertical::Center);
 
     Some(
         Container::new(bar)
-            .padding([theme::SPACING_SM, theme::SPACING_MD])
+            .padding([theme::spacing_sm(), theme::spacing_md()])
             .into(),
     )
 }
