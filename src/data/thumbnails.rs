@@ -156,10 +156,11 @@ impl ThumbnailIndex {
                             continue;
                         }
                         if let Some(stem) = path.file_stem().and_then(|s| s.to_str()) {
-                            if !ext_matches_bytes(&path) {
-                                let _ = std::fs::remove_file(&path);
-                                continue;
-                            }
+                            // No magic-byte sniffing here: opening every
+                            // cached file costs ~0.2s at startup, and the
+                            // image loader sniffs formats itself at decode
+                            // time anyway. Corrupt entries simply render
+                            // as missing thumbnails.
                             if let Some(id) = decode_segment(stem) {
                                 entries.insert((provider, id), Some(path));
                             }
