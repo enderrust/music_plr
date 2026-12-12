@@ -5,6 +5,7 @@ use iced::{
 };
 
 use super::{
+    primary_selection::selectable_input,
     shared_components::{icon_button, thumbnail, toggle_bookmark_button},
     styles::{
         bg_secondary, button_style_list_item, button_style_nav, button_style_panel_item,
@@ -500,14 +501,16 @@ pub(super) fn view_sidebar(player: &MusicPlayer) -> Element<'_, Message, AppThem
     let create_row = dir
         .row(
             [
-                text_input(
-                    player.strings.new_playlist_name,
+                selectable_input(
                     &player.playlist_create_name,
-                )
-                .on_input(Message::NewPlaylistNameChanged)
-                .align_x(dir.align())
-                .padding(theme::SPACING_SM)
-                .into(),
+                    text_input(
+                        player.strings.new_playlist_name,
+                        &player.playlist_create_name,
+                    )
+                    .on_input(Message::NewPlaylistNameChanged)
+                    .align_x(dir.align())
+                    .padding(theme::SPACING_SM),
+                ),
                 Button::new(
                     icons::icon(icons::ADD_ICON, theme::ICON_SIZE_SM).style(icon_style_primary()),
                 )
@@ -572,7 +575,7 @@ pub(super) fn view_sidebar(player: &MusicPlayer) -> Element<'_, Message, AppThem
         Container::new(icons::icon(icons::LOGO_ICON, 200.0).style(icon_style_accent_dimmed()))
             .center(Length::Fill)
             .into(),
-        Column::with_children([
+        dir.column([
             nav_buttons.into(),
             widget::rule::horizontal(1).into(),
             Column::with_children(nav_items)
@@ -593,7 +596,6 @@ pub(super) fn view_sidebar(player: &MusicPlayer) -> Element<'_, Message, AppThem
         ])
         .spacing(theme::SPACING_XS)
         .padding([0.0, theme::SPACING_XS])
-        .align_x(dir.align())
         .into(),
     ]);
 

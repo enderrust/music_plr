@@ -1,6 +1,6 @@
 /// Deserialize a string-or-list field into a `Vec<String>`, dropping empty
-/// entries. Old single-value fields (`artist`, `artist_id`) load as a
-/// one-entry list, so stores written before lists existed keep their data.
+/// entries. A single string becomes a one-entry list, so saved stores with
+/// scalar `artist`/`artist_id` fields keep their data.
 pub fn deserialize_string_list<'de, D>(deserializer: D) -> Result<Vec<String>, D::Error>
 where
     D: serde::Deserializer<'de>,
@@ -71,6 +71,22 @@ pub fn format_duration(secs: u32) -> std::borrow::Cow<'static, str> {
     } else {
         "--:--".into()
     }
+}
+
+/// Numeric dotted-version key (`2026.11.23.232746` → `[2026, 11, 23, 232746]`).
+/// A leading `v` is ignored and non-numeric parts count as `0`, so tags,
+/// `--version` output and release directory names compare with one rule.
+pub fn version_key(version: &str) -> Vec<u64> {
+    version
+        .trim_start_matches('v')
+        .split('.')
+        .map(|part| part.parse().unwrap_or(0))
+        .collect()
+}
+
+/// Whether `latest` is strictly newer than `current`.
+pub fn version_gt(latest: &str, current: &str) -> bool {
+    version_key(latest) > version_key(current)
 }
 
 use std::fmt::Write as _;
@@ -288,6 +304,50 @@ impl FuzzyQuery {
         }
         needles.peek().is_none()
     }
+
+    /// Relevance of the best subsequence match: rewards exact, prefix,
+    /// substring and word-boundary hits, and penalizes gaps between letters.
+    pub fn score(&self, text: &str) -> Option<i32> {
+        if self.needles.is_empty() {
+            return Some(0);
+        }
+        let chars: Vec<char> = folded(text).collect();
+        let needle = self.needles.as_slice();
+        let mut matched = 0;
+        let mut score = 0;
+        let mut previous = None;
+        for (index, &c) in chars.iter().enumerate() {
+            if needle[matched] == c {
+                score += 10;
+                match previous {
+                    Some(p) if index == p + 1 => score += 5,
+                    Some(p) => score -= i32::try_from(index - p - 1).unwrap_or(i32::MAX),
+                    None if index == 0 || is_boundary(chars[index - 1]) => score += 8,
+                    None => score -= i32::try_from(index).unwrap_or(i32::MAX),
+                }
+                previous = Some(index);
+                matched += 1;
+                if matched == needle.len() {
+                    break;
+                }
+            }
+        }
+        if matched != needle.len() {
+            return None;
+        }
+        if chars.as_slice() == needle {
+            score += 100;
+        } else if chars.starts_with(needle) {
+            score += 30;
+        } else if chars.windows(needle.len()).any(|window| window == needle) {
+            score += 20;
+        }
+        Some(score)
+    }
+}
+
+fn is_boundary(c: char) -> bool {
+    c.is_whitespace() || matches!(c, '-' | '_' | '/' | ':' | '(' | ')')
 }
 
 pub fn sorted_targets(indices: &[usize]) -> std::iter::Peekable<std::vec::IntoIter<usize>> {
@@ -319,6 +379,38 @@ pub fn remove_at<T>(list: &mut Vec<T>, indices: &[usize]) -> usize {
         !drop_it
     });
     original - list.len()
+}
+
+/// Shuffle `items` in place (Fisher–Yates) with a deterministic generator
+/// seeded by `seed`. The queue's shuffle button uses it so playback order
+/// needs no `rand` dependency; tests pass a fixed seed.
+pub fn shuffle<T>(items: &mut [T], seed: u64) {
+    let mut rng = SplitMix64(seed);
+    for i in (1..items.len()).rev() {
+        let j = (rng.next() % (i as u64 + 1)) as usize;
+        items.swap(i, j);
+    }
+}
+
+/// Seed material for [`shuffle`]: the wall clock in nanoseconds, so each
+/// click draws a fresh order.
+pub fn random_seed() -> u64 {
+    std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map_or(0, |elapsed| elapsed.as_nanos() as u64)
+}
+
+/// `SplitMix64`: a tiny well-distributed generator, enough for shuffle order.
+struct SplitMix64(u64);
+
+impl SplitMix64 {
+    fn next(&mut self) -> u64 {
+        self.0 = self.0.wrapping_add(0x9E37_79B9_7F4A_7C15);
+        let mut z = self.0;
+        z = (z ^ (z >> 30)).wrapping_mul(0xBF58_476D_1CE4_E5B9);
+        z = (z ^ (z >> 27)).wrapping_mul(0x94D0_49BB_1331_11EB);
+        z ^ (z >> 31)
+    }
 }
 
 /// Move the items at `indices` to `drop_idx`, returning the resolved
@@ -439,6 +531,24 @@ mod tests {
     use crate::types::Track;
 
     #[test]
+    fn fuzzy_score_rewards_exact_and_prefix_matches() {
+        let query = FuzzyQuery::new("play");
+        let exact = query.score("play").unwrap();
+        let prefix = query.score("playlist").unwrap();
+        let scattered = query.score("p l a y").unwrap();
+        assert!(exact > prefix, "{exact} <= {prefix}");
+        assert!(prefix > scattered, "{prefix} <= {scattered}");
+    }
+
+    #[test]
+    fn fuzzy_score_ignores_case_and_accents() {
+        assert_eq!(
+            FuzzyQuery::new("motör").score("Motorhead"),
+            FuzzyQuery::new("motor").score("Motorhead")
+        );
+    }
+
+    #[test]
     fn formats_count_boundaries() {
         assert_eq!(format_count(0), "0");
         assert_eq!(format_count(999), "999");
@@ -465,18 +575,29 @@ mod tests {
     }
 
     #[test]
-    fn format_duration_seconds() {
-        assert_eq!(format_duration(0).as_ref(), "--:--");
-        assert_eq!(format_duration(30).as_ref(), "0:30");
-        assert_eq!(format_duration(59).as_ref(), "0:59");
+    fn format_duration_units() {
+        for (secs, expected) in [
+            (0, "--:--"),
+            (30, "0:30"),
+            (59, "0:59"),
+            (60, "1:00"),
+            (90, "1:30"),
+            (369, "6:09"),
+            (3600, "60:00"),
+        ] {
+            assert_eq!(format_duration(secs).as_ref(), expected);
+        }
     }
 
     #[test]
-    fn format_duration_minutes() {
-        assert_eq!(format_duration(60).as_ref(), "1:00");
-        assert_eq!(format_duration(90).as_ref(), "1:30");
-        assert_eq!(format_duration(369).as_ref(), "6:09");
-        assert_eq!(format_duration(3600).as_ref(), "60:00");
+    fn version_compares_numerically() {
+        assert!(version_gt("2026.11.23", "2026.08.19"));
+        assert!(version_gt("2026.11.23.232746", "2026.11.23"));
+        assert!(version_gt("2027.01.01", "2026.12.31"));
+        assert!(version_gt("v1.10.0", "1.9.0"));
+        assert!(!version_gt("2026.08.19", "2026.11.23"));
+        assert!(!version_gt("2026.08.19", "2026.08.19"));
+        assert!(!version_gt("1.7.0", "v1.7.0"));
     }
 
     fn matched(query: &str, text: &str) -> bool {
@@ -484,36 +605,20 @@ mod tests {
     }
 
     #[test]
-    fn fuzzy_match_exact() {
-        assert!(matched("hello", "hello"));
-    }
-
-    #[test]
-    fn fuzzy_match_subsequence() {
-        assert!(matched("hlo", "hello"));
-        assert!(matched("hlo", "Hello World"));
-    }
-
-    #[test]
-    fn fuzzy_match_empty_query() {
-        assert!(matched("", "anything"));
-    }
-
-    #[test]
-    fn fuzzy_match_no_match() {
-        assert!(!matched("xyz", "hello"));
-    }
-
-    #[test]
-    fn fuzzy_match_case_insensitive() {
-        assert!(matched("HELLO", "hello"));
-        assert!(matched("HeLlO", "HELLO"));
-    }
-
-    #[test]
-    fn fuzzy_match_partial() {
-        assert!(matched("ell", "hello"));
-        assert!(!matched("leh", "hello"));
+    fn fuzzy_match_basic_cases() {
+        for (query, text, expected) in [
+            ("hello", "hello", true),
+            ("hlo", "hello", true),
+            ("hlo", "Hello World", true),
+            ("", "anything", true),
+            ("xyz", "hello", false),
+            ("HELLO", "hello", true),
+            ("HeLlO", "HELLO", true),
+            ("ell", "hello", true),
+            ("leh", "hello", false),
+        ] {
+            assert_eq!(matched(query, text), expected, "{query} vs {text}");
+        }
     }
 
     #[test]
@@ -576,6 +681,33 @@ mod tests {
     }
 
     #[test]
+    fn shuffle_permutes_and_is_seed_stable() {
+        let mut items: Vec<usize> = (0..32).collect();
+        shuffle(&mut items, 42);
+        let mut sorted = items.clone();
+        sorted.sort_unstable();
+        assert_eq!(sorted, (0..32).collect::<Vec<_>>());
+        assert_ne!(items, (0..32).collect::<Vec<_>>());
+
+        let mut same: Vec<usize> = (0..32).collect();
+        shuffle(&mut same, 42);
+        assert_eq!(items, same);
+
+        let mut other: Vec<usize> = (0..32).collect();
+        shuffle(&mut other, 43);
+        assert_ne!(items, other);
+    }
+
+    #[test]
+    fn shuffle_leaves_tiny_lists_alone() {
+        let mut empty: [u8; 0] = [];
+        shuffle(&mut empty, 7);
+        let mut one = [9u8];
+        shuffle(&mut one, 7);
+        assert_eq!(one, [9]);
+    }
+
+    #[test]
     fn remap_removed_indices_drops_and_shifts() {
         let mut selection = vec![0, 1, 3, 5];
         remap_removed_indices(&mut selection, &[1, 2]);
@@ -625,11 +757,13 @@ mod tests {
                         thumbnail: String::new(),
                         album: None,
                         play_count: 0,
+                        genres: Vec::new(),
                     },
                 );
                 Track {
                     title: format!("Track {i}"),
                     artists: vec!["Artist".into()],
+                    genres: Vec::new(),
                     source: crate::providers::ProviderId::YouTube,
                     providers,
                 }
@@ -648,75 +782,52 @@ mod tests {
 
     #[test]
     fn move_single_not_selected_remaps_selection() {
-        let mut tracks = make_tracks(5); // [id0, id1, id2, id3, id4]
-        let selection = vec![1, 2]; // id1, id2 selected
-                                    // Move index 4 (id4) to position 0
+        let mut tracks = make_tracks(5);
+        let selection = vec![1, 2];
         let new_sel = reorder_tracks(&mut tracks, 0, &[4], selection);
         assert_eq!(tracks_ids(&tracks), ["id4", "id0", "id1", "id2", "id3"]);
-        // id1 was at 1, shifted right by 1 (id4 inserted before it) → 2
-        // id2 was at 2, shifted right by 1 → 3
         assert_eq!(new_sel, [2, 3]);
     }
 
     #[test]
     fn move_single_selected_remaps_selection() {
-        let mut tracks = make_tracks(5); // [id0, id1, id2, id3, id4]
-        let selection = vec![1, 2]; // id1, id2 selected
-                                    // Move index 2 (id2) to position 0
+        let mut tracks = make_tracks(5);
+        let selection = vec![1, 2];
         let new_sel = reorder_tracks(&mut tracks, 0, &[2], selection);
         assert_eq!(tracks_ids(&tracks), ["id2", "id0", "id1", "id3", "id4"]);
-        // id2 was moved to position 0
-        // id1 was at 1, shifted right by 1 (id2 inserted before it) → 2
         assert_eq!(new_sel, [0, 2]);
     }
 
     #[test]
     fn move_multiple_selected_remaps_selection() {
-        let mut tracks = make_tracks(6); // [id0, id1, id2, id3, id4, id5]
-        let selection = vec![1, 2, 4]; // id1, id2, id4 selected
-                                       // Move indices [1, 2] (id1, id2) to position 5 (after id5)
+        let mut tracks = make_tracks(6);
+        let selection = vec![1, 2, 4];
         let new_sel = reorder_tracks(&mut tracks, 5, &[1, 2], selection);
         assert_eq!(
             tracks_ids(&tracks),
             ["id0", "id3", "id4", "id1", "id2", "id5"]
         );
-        // id1 was moved to position 3
-        // id2 was moved to position 4
-        // id4 was at 4, removed 2 before it (id1, id2), so after_removal = 4 - 2 = 2
-        // adjusted_drop = 5 - 2 = 3; after_removal (2) < 3, so no insert_shift → 2
         assert_eq!(new_sel, [2, 3, 4]);
     }
 
     #[test]
     fn move_non_selected_above_selection() {
-        let mut tracks = make_tracks(5); // [id0, id1, id2, id3, id4]
-        let selection = vec![2, 3]; // id2, id3 selected
-                                    // Move index 0 (id0) to position 4 (end)
+        let mut tracks = make_tracks(5);
+        let selection = vec![2, 3];
         let new_sel = reorder_tracks(&mut tracks, 4, &[0], selection);
         assert_eq!(tracks_ids(&tracks), ["id1", "id2", "id3", "id0", "id4"]);
-        // id2 was at 2, removed 1 before it (id0), after_removal = 2 - 1 = 1
-        // adjusted_drop = 4 - 1 = 3; after_removal (1) < 3, no shift → 1
-        // id3 was at 3, removed 1 before it, after_removal = 3 - 1 = 2
-        // adjusted_drop = 3; after_removal (2) < 3, no shift → 2
         assert_eq!(new_sel, [1, 2]);
     }
 
     #[test]
     fn move_non_selected_between_selected() {
-        let mut tracks = make_tracks(6); // [id0, id1, id2, id3, id4, id5]
-        let selection = vec![1, 3, 4]; // id1, id3, id4 selected
-                                       // Move index 0 (id0) to position 2 (between id1 and id2)
+        let mut tracks = make_tracks(6);
+        let selection = vec![1, 3, 4];
         let new_sel = reorder_tracks(&mut tracks, 2, &[0], selection);
         assert_eq!(
             tracks_ids(&tracks),
             ["id1", "id0", "id2", "id3", "id4", "id5"]
         );
-        // id1 was at 1, removed 1 before it (id0), after_removal = 0
-        // adjusted_drop = 2 - 1 = 1; after_removal (0) < 1, no shift → 0
-        // id3 was at 3, removed 1 before it, after_removal = 2
-        // adjusted_drop = 1; after_removal (2) >= 1, shift by 1 → 3
-        // id4 was at 4, removed 1 before it, after_removal = 3
-        // adjusted_drop = 1; after_removal (3) >= 1, shift by 1 → 4
         assert_eq!(new_sel, [0, 3, 4]);
     }
 
@@ -729,9 +840,8 @@ mod tests {
 
     #[test]
     fn move_all_selected_to_front() {
-        let mut tracks = make_tracks(5); // [id0, id1, id2, id3, id4]
+        let mut tracks = make_tracks(5);
         let selection = vec![0, 1, 2, 3, 4];
-        // Move all to position 4 (they stay in order, just re-inserted)
         let new_sel = reorder_tracks(&mut tracks, 4, &[0, 1, 2, 3, 4], selection);
         assert_eq!(tracks_ids(&tracks), ["id0", "id1", "id2", "id3", "id4"]);
         assert_eq!(new_sel, [0, 1, 2, 3, 4]);
@@ -774,7 +884,6 @@ mod tests {
 
     #[test]
     fn urlencode_multibyte_utf8() {
-        // U+00E9 é -> UTF-8 C3 A9
         assert_eq!(urlencode("café"), "caf%C3%A9");
         assert_eq!(
             urlencode("初音ミク"),

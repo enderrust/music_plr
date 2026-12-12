@@ -75,10 +75,8 @@ impl MusicPlayer {
     }
 
     /// Replace the current view, recording the destination as a *new* history
-    /// slot while leaving `nav_history[pos]` (the outgoing view) intact. This
-    /// mirrors the old design where `view_data` was a separate field from the
-    /// history clone: overwriting the live slot must not clobber the entry we
-    /// can navigate Back to.
+    /// slot while leaving `nav_history[pos]` (the outgoing view) intact, so
+    /// overwriting the live slot never clobbers the entry Back can return to.
     pub(super) fn push_new_view(&mut self, pane: PaneId, data: ViewData) -> Task<Message> {
         // Showing content in a pane focuses it (click-to-focus for drill-downs,
         // search, radio, and playlist jumps).
@@ -203,6 +201,11 @@ impl MusicPlayer {
         fork.id = new_id;
         fork.show_search_history = false;
         fork.last_filtered_history = Vec::new();
+        // The fork clones the source's live history entry, including its
+        // request id. Give it a distinct one so late results route to the
+        // pane that issued them instead of an arbitrary one.
+        let next = self.request_ids.next();
+        fork.view_data_mut().request_id = next;
         self.session.panes.insert(new_id, fork);
         self.session.root.split_leaf(pane, new_id, dir);
         self.session.focused = new_id;
@@ -491,11 +494,13 @@ mod tests {
                 thumbnail: String::new(),
                 album: None,
                 play_count: 0,
+                genres: Vec::new(),
             },
         );
         let track = crate::types::Track {
             title: "Song".into(),
             artists: vec!["Artist".into()],
+            genres: Vec::new(),
             source: crate::providers::ProviderId::YouTube,
             providers,
         };
@@ -548,6 +553,19 @@ mod tests {
         assert_eq!(p.session.root.leaf_count(), 1);
         assert_eq!(p.session.focused, pane);
         assert!(matches!(p.view_data().kind, ViewKind::Playlist(_)));
+    }
+
+    #[test]
+    fn split_gives_the_fork_its_own_request_id() {
+        let mut p = player();
+        let pane = p.session.focused;
+        let rid = p.slot_request_id(pane);
+
+        let _ = p.split_pane(pane, SplitDir::Horizontal);
+        let fork = p.session.focused;
+
+        assert_eq!(p.view_data_in(pane).request_id, rid);
+        assert_ne!(p.view_data_in(fork).request_id, rid);
     }
 
     #[test]

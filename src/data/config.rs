@@ -5,6 +5,7 @@ use crate::{
     theme::ThemeKind,
 };
 
+#[allow(clippy::struct_excessive_bools)]
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct Config {
     pub download_dir: String,
@@ -41,6 +42,12 @@ pub struct Config {
     /// Whether the app queries crates.io for a newer release at startup.
     #[serde(default = "default_true")]
     pub check_updates_on_startup: bool,
+    /// Whether the app looks for a newer app-managed `yt-dlp` at startup. Kept
+    /// separate from [`Self::check_updates_on_startup`] because self-updates can
+    /// be impossible (package-managed installs) while `yt-dlp` is still the
+    /// app's to update.
+    #[serde(default = "default_true")]
+    pub check_dep_updates_on_startup: bool,
     /// Providers the user switched off in Settings. They disappear from every
     /// picker, submenu and server-playlist group, while tracks that already
     /// carry their identity keep playing.
@@ -50,6 +57,9 @@ pub struct Config {
     /// the lyrics provider picker, and open lyrics panes move to the default.
     #[serde(default)]
     pub disabled_lyrics_providers: std::collections::BTreeSet<LyricsProvider>,
+    /// Whether listening events are recorded for the Statistics page.
+    #[serde(default)]
+    pub collect_stats: bool,
 }
 
 fn default_true() -> bool {
@@ -88,8 +98,10 @@ impl Default for Config {
             translation_language: String::new(),
             translation_prompt: default_translation_prompt(),
             check_updates_on_startup: true,
+            check_dep_updates_on_startup: true,
             disabled_providers: std::collections::BTreeSet::new(),
             disabled_lyrics_providers: std::collections::BTreeSet::new(),
+            collect_stats: false,
         }
     }
 }
@@ -130,24 +142,6 @@ mod tests {
     use super::*;
 
     #[test]
-    fn config_default_values() {
-        let cfg = Config::default();
-        assert_eq!(cfg.max_search_history_visible, 10);
-        assert_eq!(cfg.max_search_history_stored, 100);
-        assert_eq!(cfg.cache_max_size_mb, 1024);
-        assert_eq!(cfg.max_recently_played, 50);
-        assert_eq!(cfg.cookie_browser, None);
-        assert_eq!(cfg.translation_base_url, crate::translate::DEFAULT_BASE_URL);
-        assert_eq!(cfg.translation_model, crate::translate::DEFAULT_MODEL);
-        assert_eq!(cfg.translation_prompt, crate::translate::DEFAULT_PROMPT);
-        assert!(cfg.translation_api_key.is_empty());
-        assert!(cfg.translation_language.is_empty());
-        assert!(cfg.check_updates_on_startup);
-        assert_eq!(cfg.default_lyrics_provider, LyricsProvider::LrcLib);
-        assert!(cfg.disabled_lyrics_providers.is_empty());
-    }
-
-    #[test]
     fn config_round_trip() {
         let cfg = Config {
             download_dir: "/tmp/music".into(),
@@ -167,8 +161,10 @@ mod tests {
             translation_language: "Spanish".into(),
             translation_prompt: "translate".into(),
             check_updates_on_startup: false,
+            check_dep_updates_on_startup: false,
             disabled_providers: [ProviderId::LastFm].into(),
             disabled_lyrics_providers: [LyricsProvider::Genius].into(),
+            collect_stats: true,
         };
 
         let json = serde_json::to_string(&cfg).unwrap();
@@ -176,6 +172,7 @@ mod tests {
     }
 
     #[test]
+    #[cfg(feature = "lyrics-extra")]
     fn enabled_lyrics_providers_skip_disabled_ones() {
         let cfg = Config {
             disabled_lyrics_providers: [LyricsProvider::LrcLib, LyricsProvider::Genius]
@@ -215,6 +212,7 @@ mod tests {
         assert_eq!(cfg.translation_model, crate::translate::DEFAULT_MODEL);
         assert_eq!(cfg.translation_prompt, crate::translate::DEFAULT_PROMPT);
         assert!(cfg.check_updates_on_startup);
+        assert!(cfg.check_dep_updates_on_startup);
         assert!(cfg.disabled_providers.is_empty());
         assert_eq!(cfg.default_lyrics_provider, LyricsProvider::LrcLib);
         assert!(cfg.disabled_lyrics_providers.is_empty());

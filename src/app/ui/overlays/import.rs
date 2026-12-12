@@ -3,7 +3,7 @@
 
 use iced::{
     alignment,
-    widget::{text, text_input, Button, Column},
+    widget::{text, text_input, Button},
     Element,
 };
 
@@ -12,6 +12,7 @@ use crate::{
     app::{
         import::ImportPlaylistDialog,
         ui::{
+            primary_selection::selectable_input,
             shared_components::{dialog_button, scope_tab_row, text_button, text_input_row},
             styles::{button_style_primary, fg_secondary, icon_style_fg_muted},
         },
@@ -21,8 +22,6 @@ use crate::{
     theme::AppTheme,
 };
 
-/// The "Import playlist" popup: pick a source format, fill in its settings,
-/// then select the file/folder to import.
 #[allow(clippy::too_many_lines)]
 pub(super) fn view_import_playlist<'a>(
     tr: &crate::i18n::Strings,
@@ -104,18 +103,20 @@ pub(super) fn view_import_playlist<'a>(
                     .style(fg_secondary())
                     .into()
             }));
-            Column::with_children(csv_children)
+            tr.direction
+                .column(csv_children)
                 .spacing(theme::SPACING_SM)
-                .align_x(tr.direction.align())
                 .into()
         }
         ImportMethod::FileList => {
             let pattern_rows = dialog.patterns.iter().enumerate().map(|(i, pat)| {
-                let input = text_input(tr.import_pattern_lbl, pat)
-                    .on_input(move |v| Message::ImportPatternChanged(i, v))
-                    .align_x(tr.direction.align())
-                    .padding(theme::SPACING_SM)
-                    .into();
+                let input = selectable_input(
+                    pat,
+                    text_input(tr.import_pattern_lbl, pat)
+                        .on_input(move |v| Message::ImportPatternChanged(i, v))
+                        .align_x(tr.direction.align())
+                        .padding(theme::SPACING_SM),
+                );
                 let remove = Button::new(
                     icons::icon(icons::DELETE_ICON, theme::ICON_SIZE_SM)
                         .style(icon_style_fg_muted()),
@@ -132,16 +133,16 @@ pub(super) fn view_import_playlist<'a>(
             let add = text_button(tr.import_add_pattern)
                 .on_press(Message::ImportAddPattern)
                 .into();
-            Column::with_children([
-                Column::with_children(pattern_rows)
-                    .spacing(theme::SPACING_XS)
-                    .align_x(tr.direction.align())
-                    .into(),
-                add,
-            ])
-            .spacing(theme::SPACING_SM)
-            .align_x(tr.direction.align())
-            .into()
+            tr.direction
+                .column([
+                    tr.direction
+                        .column(pattern_rows)
+                        .spacing(theme::SPACING_XS)
+                        .into(),
+                    add,
+                ])
+                .spacing(theme::SPACING_SM)
+                .into()
         }
     };
 
@@ -187,10 +188,11 @@ pub(super) fn view_import_playlist<'a>(
         .align_y(alignment::Vertical::Center)
         .into()]);
 
-    let dialog_col = Column::with_children(children)
+    let dialog_col = tr
+        .direction
+        .column(children)
         .spacing(theme::SPACING_MD)
         .padding(theme::SPACING_MD)
-        .align_x(tr.direction.align())
         .width(theme::DIALOG_WIDTH_LG);
 
     view_dialog(dialog_col.into(), Message::CloseDialog)

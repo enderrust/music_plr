@@ -3,9 +3,13 @@ use std::{
     fmt::{self, Write},
 };
 
+use chrono::{DateTime, Datelike, Timelike, Utc};
 use serde::{Deserialize, Serialize};
 
-use crate::providers::{ErrorKind, ProviderError, ProviderId};
+use crate::{
+    providers::{ErrorKind, ProviderError, ProviderId},
+    theme::ThemeKind,
+};
 
 /// Generous upper bound for one submenu label, so `with_search_marker` fills a single buffer.
 const SUBMENU_LABEL_CAPACITY: usize = 96;
@@ -21,6 +25,7 @@ pub mod ja;
 pub mod pl;
 pub mod pt_br;
 pub mod ru;
+pub mod sv;
 pub mod uk;
 pub mod zh_cn;
 
@@ -103,6 +108,7 @@ languages! {
     Pl => ("Polski", pl, "pl"),
     PtBr => ("Português (Brasil)", pt_br, "pt"),
     Ru => ("Русский", ru, "ru"),
+    Sv => ("Svenska", sv, "sv"),
     Uk => ("Українська", uk, "uk"),
     ZhCn => ("简体中文", zh_cn, "zh"),
 }
@@ -201,6 +207,8 @@ pub struct Strings {
     pub no_downloaded_tracks: &'static str,
 
     pub ctx_play: &'static str,
+    pub ctx_like: &'static str,
+    pub ctx_unlike: &'static str,
     pub ctx_play_local: &'static str,
     pub ctx_edit: &'static str,
     pub ctx_go_to_artist: &'static str,
@@ -243,6 +251,7 @@ pub struct Strings {
     pub manual_search_on: fn(&str) -> String,
     pub lbl_title: &'static str,
     pub lbl_artist: &'static str,
+    pub lbl_genres: &'static str,
     pub ph_track_title: &'static str,
     pub ph_track_artist: &'static str,
     pub delete: &'static str,
@@ -261,6 +270,8 @@ pub struct Strings {
     pub sec_appearance: &'static str,
     pub sec_dependencies: &'static str,
     pub theme_lbl: &'static str,
+    pub theme_dark: &'static str,
+    pub theme_light: &'static str,
     pub language_lbl: &'static str,
     pub default_provider_lbl: &'static str,
     pub cookie_browser_lbl: &'static str,
@@ -323,6 +334,7 @@ pub struct Strings {
     pub max_panes_reached: &'static str,
 
     pub n_saved: fn(usize) -> String,
+    pub n_tracks: fn(usize) -> String,
     pub n_plays: fn(u64) -> String,
     pub search_youtube: &'static str,
     pub search_local: &'static str,
@@ -414,12 +426,16 @@ pub struct Strings {
     pub deps_not_installed: &'static str,
     pub deps_delete: &'static str,
     pub deps_deleting: &'static str,
-    pub deps_deleted: &'static str,
     pub deps_delete_failed: &'static str,
+    pub deps_version: fn(&str) -> String,
+    pub deps_update: &'static str,
+    pub deps_update_available: fn(&str) -> String,
+    pub deps_outdated_hint: &'static str,
 
     pub sec_updates: &'static str,
     pub check_for_updates: &'static str,
     pub check_updates_on_startup_lbl: &'static str,
+    pub check_dep_updates_on_startup_lbl: &'static str,
     pub checking_for_updates: &'static str,
     pub up_to_date: &'static str,
     pub current_version: fn(&str) -> String,
@@ -468,10 +484,105 @@ pub struct Strings {
     pub pal_next_pane: &'static str,
     pub pal_prev_pane: &'static str,
 
+    pub pal_shuffle: &'static str,
+    pub pal_reveal_now: &'static str,
+    pub pal_create_playlist: &'static str,
+    pub pal_home_refresh: &'static str,
+    pub pal_refresh_server: &'static str,
+    pub pal_next_provider: &'static str,
+    pub pal_next_scope: &'static str,
+    pub palette_set_fields: &'static str,
+    pub palette_set_values: &'static str,
+    pub palette_set_hint: &'static str,
+    pub palette_set_field_hint: &'static str,
+    pub palette_set_invalid: &'static str,
+    pub pal_set_on: &'static str,
+    pub pal_set_off: &'static str,
+    pub palette_set_title: fn(&str) -> String,
+    pub palette_set_volume: &'static str,
+    pub palette_set_seek: &'static str,
+    pub palette_set_provider: &'static str,
+    pub palette_set_lyrics_provider: &'static str,
+    pub palette_recent: &'static str,
+    pub palette_modes_hint: &'static str,
+    pub palette_set_range: fn(&str, &str) -> String,
+    pub palette_set_range_open: fn(&str) -> String,
+    pub palette_set_clamped: fn(&str) -> String,
+    pub stats: &'static str,
+    pub stats_collect_lbl: &'static str,
+    pub stats_collect_desc: &'static str,
+    pub stats_open: &'static str,
+    pub stats_clear: &'static str,
+    pub stats_clear_confirm: &'static str,
+    pub stats_cleared: &'static str,
+    pub stats_empty: &'static str,
+    pub stats_off: &'static str,
+    pub stats_period_lbl: &'static str,
+    pub stats_today: &'static str,
+    pub stats_7d: &'static str,
+    pub stats_30d: &'static str,
+    pub stats_12m: &'static str,
+    pub stats_all: &'static str,
+    pub stats_custom: &'static str,
+    pub stats_from: &'static str,
+    pub stats_to: &'static str,
+    pub stats_apply: &'static str,
+    pub stats_invalid_range: &'static str,
+    pub stats_total_time: &'static str,
+    pub stats_plays: &'static str,
+    pub stats_unique_tracks: &'static str,
+    pub stats_avg_play: &'static str,
+    pub stats_completion: &'static str,
+    pub stats_active_days: &'static str,
+    pub stats_current_streak: &'static str,
+    pub stats_longest_streak: &'static str,
+    pub stats_best_day: &'static str,
+    pub stats_activity: &'static str,
+    pub stats_top_tracks: &'static str,
+    pub stats_top_albums: &'static str,
+    pub stats_top_genres: &'static str,
+    pub stats_by_hour: &'static str,
+    pub stats_by_provider: &'static str,
+    pub stats_unknown_album: &'static str,
+    pub stats_days: &'static str,
+    pub stats_hours: &'static str,
+    pub stats_minutes: &'static str,
+    pub stats_seconds: &'static str,
+    pub stats_month_day: fn(u32, u32) -> String,
+    pub stats_year_month: fn(i32, u32) -> String,
     pub direction: Direction,
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum DateGranularity {
+    Hour,
+    Day,
+    Month,
+}
+
+pub(crate) fn date_from_secs(secs: u64) -> Option<DateTime<Utc>> {
+    DateTime::from_timestamp(i64::try_from(secs).unwrap_or(i64::MAX), 0)
+}
+
+pub fn stats_date_label(secs: u64, granularity: DateGranularity, strings: &Strings) -> String {
+    let Some(date) = date_from_secs(secs) else {
+        return secs.to_string();
+    };
+    match granularity {
+        DateGranularity::Hour => format!("{:02}:00", date.hour()),
+        DateGranularity::Day => (strings.stats_month_day)(date.month(), date.day()),
+        DateGranularity::Month => (strings.stats_year_month)(date.year(), date.month()),
+    }
+}
+
 impl Strings {
+    pub fn theme_label(&self, kind: ThemeKind) -> &'static str {
+        match kind {
+            ThemeKind::Dark => self.theme_dark,
+            ThemeKind::Light => self.theme_light,
+        }
+    }
+
     pub fn search_placeholder(&self, provider: ProviderId) -> String {
         match provider {
             ProviderId::YouTube => self.search_youtube.into(),
@@ -489,7 +600,6 @@ impl Strings {
         }
     }
 
-    /// Localized sentence for a classified provider failure.
     pub fn error_summary(&self, kind: ErrorKind) -> &'static str {
         match kind {
             ErrorKind::Network => self.error_network,
@@ -605,9 +715,48 @@ mod tests {
         for lang in Language::ALL {
             let s = lang.strings();
             for provider in ProviderId::builtin_all() {
-                let reason = s.error_reason_on(*provider, &error);
-                let named = format!("{}: {}", s.provider(*provider), s.error_reason(&error));
+                let reason = s.error_reason_on(provider, &error);
+                let named = format!("{}: {}", s.provider(provider), s.error_reason(&error));
                 assert_eq!(reason, named, "{lang:?} {provider:?}");
+            }
+        }
+    }
+
+    #[test]
+    fn stats_dates_are_localized() {
+        let day = chrono::NaiveDate::from_ymd_opt(2026, 12, 10)
+            .unwrap()
+            .and_hms_opt(0, 0, 0)
+            .unwrap()
+            .and_utc()
+            .timestamp()
+            .try_into()
+            .unwrap_or(0);
+        let english = Language::En.strings();
+        assert_eq!(
+            stats_date_label(day, DateGranularity::Day, english),
+            "Dec 10"
+        );
+        for lang in Language::ALL {
+            let s = lang.strings();
+            assert!(
+                !stats_date_label(day, DateGranularity::Day, s)
+                    .trim()
+                    .is_empty(),
+                "{lang:?}"
+            );
+            assert!(
+                !stats_date_label(day, DateGranularity::Month, s)
+                    .trim()
+                    .is_empty(),
+                "{lang:?}"
+            );
+            if lang != Language::En {
+                assert_ne!(
+                    stats_date_label(day, DateGranularity::Day, s),
+                    stats_date_label(day, DateGranularity::Day, english),
+                    "{lang:?}"
+                );
             }
         }
     }
@@ -704,7 +853,7 @@ mod tests {
         ];
         for &lang in INFLECTING {
             let s = lang.strings();
-            let builds: [(&str, Counted); 14] = [
+            let builds: [(&str, Counted); 15] = [
                 ("added", s.added),
                 ("removed_n", s.removed_n),
                 ("added_local", s.added_local),
@@ -719,6 +868,7 @@ mod tests {
                 ("ctx_remove_from_trashbin_n", s.ctx_remove_from_trashbin_n),
                 ("import_playlists_imported", s.import_playlists_imported),
                 ("cache_cleared_n", s.cache_cleared_n),
+                ("n_tracks", s.n_tracks),
             ];
             for (field, build) in builds {
                 assert!(

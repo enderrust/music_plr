@@ -56,7 +56,7 @@ pub enum BackendResult {
         crate::lyrics::LyricsProvider,
     ),
     NormalizationComputed(String, f32),
-    CardPlaylistReady(usize, String, Vec<Track>),
+    CardPlaylistReady(String, Vec<Track>),
     /// An artist id was resolved on `provider` (by name) for the page that
     /// issued request `rid`; cached into the page's known provider ids.
     ArtistIdResolved {
@@ -82,10 +82,17 @@ pub enum BackendResult {
         method: ImportMethod,
         paths: Vec<std::path::PathBuf>,
     },
-    /// Background install of a dependency finished (success or error).
     DependencyInstalled(DepKind, Result<(), String>),
     DependencyProgress(DepKind, u64, u64),
     DependencyDeleted(DepKind, Result<(), String>),
+    /// Result of the background dependency probe: resolved versions and, when
+    /// a release lookup ran, the newer tag or its error. `remote` reports
+    /// whether the network half ran, so only that probe clears the in-flight
+    /// guard.
+    DependencyProbed {
+        remote: bool,
+        results: Vec<(DepKind, crate::deps::DepProbe)>,
+    },
     ProviderResolved {
         original: Track,
         provider: ProviderId,
@@ -99,7 +106,6 @@ pub enum BackendResult {
         play: bool,
     },
     ProviderResolveError {
-        /// Track title
         title: String,
         provider: ProviderId,
         message: crate::providers::ProviderError,
@@ -114,9 +120,8 @@ pub enum BackendResult {
         rid: u64,
         results: Result<Vec<Track>, crate::providers::ProviderError>,
     },
-    /// A background version-check completed.
     VersionChecked(Result<VersionCheckOutcome, String>),
-    /// Download progress for an in-flight self-update.
+    /// `(downloaded, total)` in bytes for an in-flight self-update.
     UpdateProgress(u64, u64),
     /// The update download/extract/staged-apply finished.
     UpdateComplete(Result<String, String>),
@@ -150,7 +155,6 @@ pub enum BackendResult {
         provider: ProviderId,
         result: Result<Vec<crate::providers::ServerPlaylist>, crate::providers::ProviderError>,
     },
-    /// A write on a server playlist finished.
     ServerPlaylistWritten {
         write_id: u64,
         target: crate::data::server_playlists::ServerPlaylistId,
@@ -175,7 +179,6 @@ pub enum ServerPlaylistChange {
         skipped: usize,
     },
     Removed(usize),
-    /// The playlist's tracks were put in a new order.
     Reordered,
     /// A new playlist appeared on the server; `track_count` is what the
     /// server reported for it, so a playlist created from a card shows its
@@ -324,6 +327,7 @@ pub enum Message {
     SwitchQueueTab(QueueTab),
     RevealNowPlaying,
     ToggleRepeat,
+    ShuffleQueue,
     ShowLyrics(PaneId),
     SetLyricsViewMode(PaneId, crate::app::LyricsViewMode),
     LyricsLineClicked(PaneId, f32),
@@ -332,6 +336,7 @@ pub enum Message {
     SelectLyricsTranslation(PaneId, Option<String>),
     LyricsEditorAction(PaneId, iced::widget::text_editor::Action),
     CopyLyrics(PaneId),
+    PrimarySelectionChanged(String),
     SelectLyricLine(PaneId, usize),
     LyricNoteAction(PaneId, iced::widget::text_editor::Action),
     StartCustomLyricsEdit(PaneId),
@@ -363,6 +368,7 @@ pub enum Message {
 
     SettingsChanged(crate::app::update::SettingsChange),
     SettingsResetDefaults,
+    StatsAction(PaneId, crate::app::StatsAction),
     CustomProviderAdd,
     CustomProviderEdit(u64),
     CustomProviderField(CustomProviderField, String),
@@ -429,6 +435,7 @@ pub enum Message {
     DepDismiss,
     DepSettingsInstall(DepKind),
     DepSettingsDelete(DepKind),
+    DepSettingsUpdate(DepKind),
 
     /// Trigger a background version check (GitHub releases API).
     CheckForUpdates,
@@ -479,6 +486,7 @@ impl Message {
             | Message::SaveBrowseAsPlaylist(pane)
             | Message::NavigateBack(pane)
             | Message::NavigateForward(pane)
+            | Message::StatsAction(pane, _)
             | Message::SplitHorizontal(pane)
             | Message::SplitVertical(pane)
             | Message::ClosePane(pane)
@@ -515,6 +523,7 @@ impl Message {
 pub enum EditTrackField {
     Title,
     Artist,
+    Genres,
 }
 
 #[cfg(test)]

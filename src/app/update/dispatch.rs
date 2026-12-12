@@ -11,6 +11,7 @@ use iced::{Subscription, Task};
 
 use crate::{
     app::{
+        dependency_dialog::DepStatus,
         dialog::Dialog,
         import::{ImportCsvField, ImportPlaylistDialog},
         interaction::DefaultCtxAction,
@@ -19,6 +20,7 @@ use crate::{
         update::operation::{CaptureContextMenu, CaptureSearchHistoryRows, ContextMenuGeometry},
         PendingAdd,
     },
+    data::listening_history::PlayEndReason,
     deps::DepKind,
     providers::ProviderId,
     types::QueueTab,
@@ -132,6 +134,7 @@ impl crate::app::MusicPlayer {
                 Task::none()
             }
             Message::WindowClose => {
+                self.finish_and_flush_stats(PlayEndReason::AppClosed);
                 self.flush_session();
                 Task::none()
             }
@@ -173,12 +176,14 @@ impl crate::app::MusicPlayer {
             }
             Message::Shortcut(shortcut) => self.apply_shortcut(shortcut),
             Message::LyricsEditorAction(pane, action) => {
+                let mut selection = None;
                 if !matches!(action, iced::widget::text_editor::Action::Edit(_)) {
                     if let Some(state) = &mut self.pane_mut(pane).lyrics {
                         state.editor.perform(action);
+                        selection = state.editor.selection();
                     }
                 }
-                Task::none()
+                self.publish_primary_from_editor(selection)
             }
             Message::CopyLyrics(pane) => {
                 let Some(state) = &self.pane(pane).lyrics else {
@@ -200,20 +205,25 @@ impl crate::app::MusicPlayer {
                 self.notify(self.strings.lyrics_copied);
                 iced::clipboard::write(text)
             }
+            Message::PrimarySelectionChanged(text) => self.publish_primary_selection(text),
             Message::SelectLyricLine(pane, idx) => self.select_lyric_line(pane, idx),
             Message::LyricNoteAction(pane, action) => {
+                let mut selection = None;
                 if let Some(state) = &mut self.pane_mut(pane).lyrics {
                     state.note_editor.perform(action);
+                    selection = state.note_editor.selection();
                 }
-                Task::none()
+                self.publish_primary_from_editor(selection)
             }
             Message::CustomLyricsEditorAction(pane, action) => {
+                let mut selection = None;
                 if let Some(state) = &mut self.pane_mut(pane).lyrics {
                     if state.editing {
                         state.edit_content.perform(action);
+                        selection = state.edit_content.selection();
                     }
                 }
-                Task::none()
+                self.publish_primary_from_editor(selection)
             }
             Message::StartCustomLyricsEdit(pane) => {
                 self.start_custom_lyrics_edit(pane);
@@ -250,10 +260,7 @@ impl crate::app::MusicPlayer {
                 self.handle_translate_language_submit();
                 Task::none()
             }
-            Message::TranslatePromptAction(action) => {
-                self.handle_translate_prompt_action(action);
-                Task::none()
-            }
+            Message::TranslatePromptAction(action) => self.handle_translate_prompt_action(action),
             Message::TranslateResetPrompt => {
                 self.handle_translate_reset_prompt();
                 Task::none()
@@ -541,7 +548,7 @@ impl crate::app::MusicPlayer {
                 Task::none()
             }
             Message::OpenAndPlayPlaylist(index) => self.handle_open_and_play_playlist(index),
-            Message::TrackListSearchInput(query) => self.handle_track_list_search_input(&query),
+            Message::TrackListSearchInput(query) => self.handle_track_list_search_input(query),
             Message::TrackListSearchNext => self.handle_track_list_search_step(1),
             Message::TrackListSearchPrev => self.handle_track_list_search_step(-1),
             Message::TrackListSearchClose => {
@@ -562,12 +569,22 @@ impl crate::app::MusicPlayer {
                 self.save_session();
                 Task::none()
             }
+            Message::ShuffleQueue => self.shuffle_queue(),
             Message::ShowLyrics(pane) => self.handle_show_lyrics(pane),
             Message::RevealNowPlaying => self.handle_reveal_now_playing(),
             Message::SetLyricsViewMode(pane, mode) => self.set_lyrics_view_mode(pane, mode),
             Message::LyricsLineClicked(pane, secs) => {
                 self.seek_to_seconds(secs);
-                self.maybe_autoscroll_lyrics(pane)
+                let text = self
+                    .pane(pane)
+                    .lyrics
+                    .as_ref()
+                    .and_then(|state| state.displayed_lyrics())
+                    .and_then(|lyrics| lyrics.lines.iter().find(|line| line.time == Some(secs)))
+                    .map(|line| line.text.clone())
+                    .unwrap_or_default();
+                let primary = self.publish_primary_selection(text);
+                Task::batch([self.maybe_autoscroll_lyrics(pane), primary])
             }
             Message::SelectLyricsProvider(pane, id) => {
                 self.handle_select_lyrics_provider(pane, id);
@@ -583,7 +600,9 @@ impl crate::app::MusicPlayer {
             Message::SwitchQueueTab(tab) => self.switch_queue_tab(tab),
             Message::NavigateTo(pane, data) => {
                 self.pane_mut(pane).lyrics = None;
-                self.handle_navigate_to(pane, data)
+                let task = self.handle_navigate_to(pane, data);
+                self.refresh_stats_snapshot(pane);
+                task
             }
             Message::NavigateBack(pane) => {
                 if self.pane(pane).lyrics.is_some() {
@@ -611,6 +630,7 @@ impl crate::app::MusicPlayer {
                 self.handle_settings_reset_defaults();
                 Task::none()
             }
+            Message::StatsAction(pane, action) => self.handle_stats_action(pane, action),
             Message::CustomProviderAdd => {
                 self.handle_custom_provider_add();
                 Task::none()
@@ -794,6 +814,7 @@ impl crate::app::MusicPlayer {
                     match field {
                         EditTrackField::Title => edit.title = value,
                         EditTrackField::Artist => edit.artist = value,
+                        EditTrackField::Genres => edit.genres = value,
                     }
                 }
                 Task::none()
@@ -873,8 +894,13 @@ impl crate::app::MusicPlayer {
                 self.handle_dep_settings_delete(kind);
                 Task::none()
             }
+            Message::DepSettingsUpdate(kind) => {
+                self.handle_dep_settings_update(kind);
+                Task::none()
+            }
             Message::CheckForUpdates => {
                 self.check_for_updates();
+                self.start_dep_probe(true);
                 Task::none()
             }
             Message::UpdateApp => {
@@ -912,7 +938,7 @@ impl crate::app::MusicPlayer {
         let pending = dialog.pending(&self.dep_ops);
         let tx = self.result_tx.clone();
         for kind in pending {
-            self.dep_ops.entry(kind).or_default().installing = true;
+            self.dep_ops.entry(kind).or_default().status = DepStatus::installing();
             Self::spawn_dep_install(tx.clone(), kind);
         }
         Task::none()
@@ -926,10 +952,10 @@ impl crate::app::MusicPlayer {
             return;
         }
         let op = self.dep_ops.entry(kind).or_default();
-        if op.installing || op.deleting {
+        if op.status.is_busy() {
             return;
         }
-        op.installing = true;
+        op.status = DepStatus::installing();
         Self::spawn_dep_install(self.result_tx.clone(), kind);
     }
 
@@ -941,10 +967,10 @@ impl crate::app::MusicPlayer {
             return;
         }
         let op = self.dep_ops.entry(kind).or_default();
-        if op.installing || op.deleting {
+        if op.status.is_busy() {
             return;
         }
-        op.deleting = true;
+        op.status = DepStatus::Deleting;
         let tx = self.result_tx.clone();
         std::thread::spawn(move || {
             let result = crate::deps::uninstall(kind);
@@ -952,6 +978,54 @@ impl crate::app::MusicPlayer {
                 kind,
                 result.map_err(|e| e.to_string()),
             ));
+        });
+    }
+
+    /// Update the app-managed dependency to the tag found by the release
+    /// check. Progress and the result reuse the install plumbing, so the
+    /// Settings row and startup dialog share one status.
+    fn handle_dep_settings_update(&mut self, kind: DepKind) {
+        let Some(tag) = self
+            .dep_ops
+            .get(&kind)
+            .and_then(|op| op.update_available.clone())
+        else {
+            return;
+        };
+        let op = self.dep_ops.entry(kind).or_default();
+        if op.status.is_busy() {
+            return;
+        }
+        op.status = DepStatus::installing();
+        let tx = self.result_tx.clone();
+        std::thread::spawn(move || {
+            let tx_progress = tx.clone();
+            let result = crate::deps::install_version(kind, &tag, move |downloaded, total| {
+                let _ =
+                    tx_progress.send(BackendResult::DependencyProgress(kind, downloaded, total));
+            });
+            let _ = tx.send(BackendResult::DependencyInstalled(
+                kind,
+                result.map_err(|e| e.to_string()),
+            ));
+        });
+    }
+
+    /// Probe every dependency off the main thread: resolve the versions the
+    /// app would run and, when `remote`, look for a newer managed release.
+    /// Versions are local and always probed; only the network half is gated by
+    /// the setting. Runs at startup and from the Settings "check" button.
+    pub fn start_dep_probe(&mut self, remote: bool) {
+        if remote && self.dep_probe_in_flight {
+            return;
+        }
+        if remote {
+            self.dep_probe_in_flight = true;
+        }
+        let tx = self.result_tx.clone();
+        std::thread::spawn(move || {
+            let results = crate::deps::probe(remote);
+            let _ = tx.send(BackendResult::DependencyProbed { remote, results });
         });
     }
 
@@ -980,9 +1054,8 @@ impl crate::app::MusicPlayer {
     }
 
     /// Key chords decoded to [`Shortcut`](crate::app::Shortcut) at the event
-    /// level. The context menu and the playlist jumper swallow everything but
-    /// their own keys, exactly like the old handler's early returns did — so
-    /// they get their own matchers and the main table stays off.
+    /// level. The context menu and the palette use their own matchers while
+    /// open, so the main table stays off.
     fn key_subscription(&self) -> Subscription<Message> {
         use crate::app::shortcut;
         match &self.dialog {

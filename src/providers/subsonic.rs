@@ -107,7 +107,7 @@ fn track_from_child(
         id: child.album_id.clone().unwrap_or_default(),
     });
     let (artists, artist_ids) = child_artists(child);
-    Track::from_provider_artists(
+    let mut track = Track::from_provider_artists(
         provider,
         child.id.clone(),
         stream_url(client, &child.id),
@@ -117,7 +117,14 @@ fn track_from_child(
         cover_url(client, child.cover_art.as_deref()),
         album,
         artist_ids,
-    )
+    );
+    let genres = child
+        .genre
+        .iter()
+        .cloned()
+        .chain(child.genres.iter().flatten().map(|g| g.name.clone()));
+    track.set_provider_genres(provider, genres);
+    track
 }
 
 fn artist_card(
@@ -567,8 +574,8 @@ pub fn resolve_id(provider: ProviderId, track: &Track) -> Result<Option<Track>> 
 
 /// The artist's most-played songs. `getTopSongs` matches on the artist *name*,
 /// so two artists sharing one get their plays mixed together; keep only the
-/// songs the server attributes to this artist id. A server that reports no
-/// artist id on songs (older ones) can't be told apart, so it answers as before.
+/// songs the server attributes to this artist id. When the server reports no
+/// artist id on songs, all of them are kept.
 fn top_songs(provider: ProviderId, client: &Client, id: &str, name: &str) -> Result<Vec<Track>> {
     let songs = block_on(client.get_top_songs(name, Some(TOP_SONGS_SIZE)))?;
     let identifies_artists = songs.iter().any(|song| {
@@ -622,7 +629,11 @@ pub fn download(
         .map(|url| url.to_string())
         .context("Subsonic track has no stream URL")?;
     let output_path = download_file_path(download_dir, id);
-    super::download_to_file(ureq::get(&url), &output_path, "Subsonic")?;
+    super::download_to_file(
+        crate::net::stream_agent().get(&url),
+        &output_path,
+        "Subsonic",
+    )?;
     Ok(output_path.to_string_lossy().into_owned())
 }
 
@@ -775,7 +786,7 @@ mod tests {
 
     #[test]
     fn provider_ids_round_trip_through_their_serde_keys() {
-        for &provider in ProviderId::builtin_all() {
+        for provider in ProviderId::builtin_all() {
             let json = serde_json::to_string(&provider).unwrap();
             assert_eq!(serde_json::from_str::<ProviderId>(&json).unwrap(), provider);
         }

@@ -1,3 +1,5 @@
+use std::borrow::Cow;
+
 use iced::{
     alignment,
     widget::{
@@ -12,6 +14,7 @@ pub fn lyrics_scroll_id(pane: PaneId) -> Id {
 }
 
 use super::{
+    primary_selection::selectable_input,
     shared_components::{empty_state, loading_state, scope_tab_row_h_scroll},
     styles::{
         bg_secondary, button_style_danger, button_style_panel_item, button_style_primary,
@@ -195,13 +198,14 @@ fn view_custom_editor<'a>(
         }),
     );
 
-    Column::with_children([
-        Container::new(
+    dir.column([
+        Container::new(selectable_input(
+            &lyrics_state.edit_name,
             iced::widget::text_input(player.strings.lyrics_name, &lyrics_state.edit_name)
                 .on_input(move |s| Message::CustomLyricsNameChanged(pane, s))
-                .align_x(player.strings.direction.align())
+                .align_x(dir.align())
                 .padding([theme::SPACING_SM, theme::SPACING_MD]),
-        )
+        ))
         .padding([0.0, theme::SPACING_XS])
         .into(),
         text(player.strings.lyrics_editor_hint)
@@ -216,7 +220,6 @@ fn view_custom_editor<'a>(
     ])
     .spacing(theme::SPACING_MD)
     .padding(theme::SPACING_MD)
-    .align_x(player.strings.direction.align())
     .into()
 }
 
@@ -237,7 +240,7 @@ fn view_translation_row<'a>(
     let selected = lyrics_state.selected_translation.as_deref();
     let loading = lyrics_state.loading_translation.as_deref();
     let original = (
-        player.strings.lyrics_original.to_string(),
+        Cow::Borrowed(player.strings.lyrics_original),
         selected.is_none(),
         Some(Message::SelectLyricsTranslation(pane, None)),
     );
@@ -305,26 +308,26 @@ fn view_bottom_controls<'a>(
             .into_iter()
             .map(|provider| {
                 (
-                    provider.name().to_string(),
+                    Cow::Borrowed(provider.name()),
                     selected_custom.is_none() && provider == selected_provider,
                     Some(Message::SelectLyricsProvider(pane, provider)),
                 )
             })
             .chain(lyrics_state.custom_names.iter().map(|name| {
                 (
-                    name.clone(),
+                    Cow::Owned(name.clone()),
                     selected_custom == Some(name.as_str()),
                     Some(Message::SelectCustomLyrics(pane, name.clone())),
                 )
             }))
             .chain([
                 (
-                    player.strings.translate_with_ai.to_string(),
+                    Cow::Borrowed(player.strings.translate_with_ai),
                     false,
                     Some(Message::OpenTranslateDialog(pane)),
                 ),
                 (
-                    player.strings.add_custom.to_string(),
+                    Cow::Borrowed(player.strings.add_custom),
                     false,
                     Some(Message::StartCustomLyricsEdit(pane)),
                 ),

@@ -96,6 +96,8 @@ pub const STRINGS: Strings = Strings {
     no_downloaded_tracks: "Brak pobranych utworów",
 
     ctx_play: "Odtwórz",
+    ctx_like: "Polub",
+    ctx_unlike: "Przestań lubić",
     ctx_play_local: "Odtwórz lokalnie",
     ctx_edit: "Edytuj",
     ctx_go_to_artist: "Przejdź do wykonawcy",
@@ -142,6 +144,7 @@ pub const STRINGS: Strings = Strings {
     manual_search_on: |p| format!("Wyszukiwanie ręczne w {p}"),
     lbl_title: "Tytuł",
     lbl_artist: "Wykonawca",
+    lbl_genres: "Gatunki",
     ph_track_title: "Tytuł utworu",
     ph_track_artist: "Wykonawca utworu",
     delete: "Usuń",
@@ -160,6 +163,8 @@ pub const STRINGS: Strings = Strings {
     sec_appearance: "Wygląd",
     sec_dependencies: "Zależności",
     theme_lbl: "Motyw",
+    theme_dark: "Ciemny",
+    theme_light: "Jasny",
     language_lbl: "Język",
     default_provider_lbl: "Domyślny dostawca streamingu i pobierania",
     cookie_browser_lbl: "Ciasteczka przeglądarki (filmy z ograniczeniem wieku)",
@@ -222,25 +227,26 @@ pub const STRINGS: Strings = Strings {
     max_panes_reached: "Osiągnięto maksymalną liczbę paneli",
 
     n_saved: |n| format!("Zapisano: {n}"),
-    n_plays: pl_plays,
+    n_tracks,
+    n_plays,
     search_youtube: "Szukaj w YouTube Music...",
     search_local: "Szukaj...",
     search_provider: |p| format!("Szukaj w {p}..."),
-    added: |n| format!("Dodano {}", pl_tracks(n)),
-    added_to: |n, to| format!("{to}: dodano {}", pl_tracks(n)),
-    removed_n: |n| format!("Usunięto {}", pl_tracks(n)),
-    removed_from: |n, from| format!("{from}: usunięto {}", pl_tracks(n)),
-    skipped_not_on_server: |n| format!("Pominięto: {} (nie ma ich na tym serwerze)", pl_tracks(n)),
-    pasted_into: |n, into| format!("{into}: wklejono {}", pl_tracks(n)),
+    added: |n| format!("Dodano {}", n_tracks(n)),
+    added_to: |n, to| format!("{to}: dodano {}", n_tracks(n)),
+    removed_n: |n| format!("Usunięto {}", n_tracks(n)),
+    removed_from: |n, from| format!("{from}: usunięto {}", n_tracks(n)),
+    skipped_not_on_server: |n| format!("Pominięto: {} (nie ma ich na tym serwerze)", n_tracks(n)),
+    pasted_into: |n, into| format!("{into}: wklejono {}", n_tracks(n)),
     saved_title: |t| format!("Zapisano \"{t}\" w bibliotece"),
     playlist_created: |n| format!("Playlista \"{n}\" utworzona"),
     added_local: |n| {
         format!(
             "Dodano {} (wybierz playlistę, aby uporządkować)",
-            pl_tracks(n)
+            n_tracks(n)
         )
     },
-    downloading_n: |n| format!("Pobieranie {}...", pl_tracks_genitive(n)),
+    downloading_n: |n| format!("Pobieranie {}...", n_tracks_genitive(n)),
     resolving_on: |title, p| format!("Rozwiązywanie \"{title}\" na {p}..."),
     resolving_player_client: "Wyszukiwanie zgodnego klienta odtwarzacza...",
     resolved_player_client: |c| format!("Wybrano klienta odtwarzacza: {c}"),
@@ -262,16 +268,16 @@ pub const STRINGS: Strings = Strings {
     error_tool_missing: "Brakuje wymaganego narzędzia. Zainstaluj yt-dlp.",
     error_parse: "Dostawca zwrócił nieoczekiwaną odpowiedź. Spróbuj później.",
     error_other: "Coś poszło nie tak.",
-    cache_cleared_n: |n| format!("Wyczyszczono pamięć podręczną dla {}", pl_tracks_genitive(n)),
-    cache_cleared_for: |n, p| format!("Wyczyszczono pamięć podręczną dla {} z {p}", pl_tracks_genitive(n)),
-    ctx_add_to_playlist_n: |n| format!("Dodaj {} do playlisty", pl_tracks(n)),
-    ctx_add_to_queue_n: |n| format!("Dodaj {} do kolejki", pl_tracks(n)),
-    ctx_download_n: |n| format!("Pobierz {}", pl_tracks(n)),
-    ctx_remove_from_queue_n: |n| format!("Usuń {} z kolejki", pl_tracks(n)),
-    ctx_remove_from_playlist_n: |n| format!("Usuń {} z playlisty", pl_tracks(n)),
-    ctx_remove_from_recent_n: |n| format!("Usuń {} z ostatnio odtwarzanych", pl_tracks(n)),
-    ctx_add_to_trashbin_n: |n| format!("Dodaj {} do kosza", pl_tracks(n)),
-    ctx_remove_from_trashbin_n: |n| format!("Usuń {} z kosza", pl_tracks(n)),
+    cache_cleared_n: |n| format!("Wyczyszczono pamięć podręczną dla {}", n_tracks_genitive(n)),
+    cache_cleared_for: |n, p| format!("Wyczyszczono pamięć podręczną dla {} z {p}", n_tracks_genitive(n)),
+    ctx_add_to_playlist_n: |n| format!("Dodaj {} do playlisty", n_tracks(n)),
+    ctx_add_to_queue_n: |n| format!("Dodaj {} do kolejki", n_tracks(n)),
+    ctx_download_n: |n| format!("Pobierz {}", n_tracks(n)),
+    ctx_remove_from_queue_n: |n| format!("Usuń {} z kolejki", n_tracks(n)),
+    ctx_remove_from_playlist_n: |n| format!("Usuń {} z playlisty", n_tracks(n)),
+    ctx_remove_from_recent_n: |n| format!("Usuń {} z ostatnio odtwarzanych", n_tracks(n)),
+    ctx_add_to_trashbin_n: |n| format!("Dodaj {} do kosza", n_tracks(n)),
+    ctx_remove_from_trashbin_n: |n| format!("Usuń {} z kosza", n_tracks(n)),
     open_in_browser_failed: |e| format!("Nie udało się otworzyć przeglądarki: {e}"),
     creating_playlist: |name| format!("Tworzenie playlisty \"{name}\"..."),
 
@@ -299,7 +305,7 @@ pub const STRINGS: Strings = Strings {
         )
     },
     import_playlists_imported: |n| format!("Zaimportowano {} {}", n, slavic(n as u64, "playlistę", "playlisty", "playlist")),
-    import_imported_into: |n, into| format!("Zaimportowano {} do: {}", pl_tracks(n), into),
+    import_imported_into: |n, into| format!("Zaimportowano {} do: {}", n_tracks(n), into),
     import_no_tracks: "Nie znaleziono utworów do importu.",
     import_no_match: "Żaden plik nie pasuje do wzorów.",
     import_bad_file: "Nie można odczytać wybranego pliku.",
@@ -317,18 +323,22 @@ pub const STRINGS: Strings = Strings {
     deps_play_requires_yt_dlp: "Odtwarzanie wymaga yt-dlp — zainstaluj go z okna startowego, aby odtworzyć ten utwór.",
     deps_source_not_playable: "To źródło nie obsługuje odtwarzania.",
     deps_found_section_title: "Znalezione w systemie",
-    deps_found_section_intro: "Są już dostępne. Zaznacz dowolne, aby zainstalować zarządzaną kopię przez aplikację (kopia aplikacji ma priorytet nad systemową).",
+    deps_found_section_intro: "Są już dostępne. Zaznacz dowolne, aby zainstalować zarządzaną kopię przez aplikację (używana jest nowsza z dwóch).",
     deps_found_on_system: "Znalezione w systemie",
     deps_managed_by_app: "Zainstalowane (zarządzane przez aplikację)",
+    deps_version: |v| format!("Wersja {v}"),
+    deps_update: "Zaktualizuj",
+    deps_update_available: |v| format!("Dostępna aktualizacja: {v}"),
+    deps_outdated_hint: "Odtwarzanie nie powiodło się. yt-dlp może być nieaktualny — zaktualizuj go w Ustawienia → Zależności.",
     deps_not_installed: "Nie zainstalowane",
     deps_delete: "Usuń",
     deps_deleting: "Usuwanie…",
-    deps_deleted: "Usunięte",
     deps_delete_failed: "Usuwanie nieudane",
 
     sec_updates: "Aktualizacje",
     check_for_updates: "Sprawdź aktualizacje",
     check_updates_on_startup_lbl: "Sprawdzaj aktualizacje przy starcie",
+    check_dep_updates_on_startup_lbl: "Sprawdzaj aktualizacje zależności przy starcie",
     checking_for_updates: "Sprawdzanie aktualizacji…",
     up_to_date: "W najnowszej wersji",
     current_version: |v| format!("Wersja {v}"),
@@ -377,21 +387,99 @@ pub const STRINGS: Strings = Strings {
     pal_next_playlist: "Następna playlista",
     pal_next_pane: "Następny panel",
     pal_prev_pane: "Poprzedni panel",
+    pal_shuffle: "Wymieszaj kolejkę",
+    pal_reveal_now: "Pokaż aktualny utwór",
+    pal_create_playlist: "Utwórz playlistę",
+    pal_home_refresh: "Odśwież stronę główną",
+    pal_refresh_server: "Odśwież playlisty serwera",
+    pal_next_provider: "Następny dostawca wyszukiwania",
+    pal_next_scope: "Następny zakres wyszukiwania",
+    palette_set_fields: "Ustaw wartość",
+    palette_set_values: "Wartości",
+    palette_set_hint: "Wpisz wartość i naciśnij Enter",
+    palette_set_field_hint: "Wpisz nazwę ustawienia i naciśnij Enter",
+    palette_set_invalid: "Nieprawidłowa wartość",
+    pal_set_on: "Włączone",
+    pal_set_off: "Wyłączone",
+    palette_set_title: |s| format!("Ustaw: {s}"),
+    palette_set_volume: "Głośność",
+    palette_set_seek: "Przejdź do",
+    palette_set_provider: "Przełącz dostawców",
+    palette_set_lyrics_provider: "Przełącz dostawców tekstów",
+    palette_recent: "Ostatnie",
+    palette_modes_hint: "Tab tryby · = ustaw · > polecenia · ^ widoki · # playlisty · @ biblioteka",
+    palette_set_range: |s, e| format!("Zakres: {s}–{e}"),
+    palette_set_range_open: |s| format!("Minimum: {s}"),
+    palette_set_clamped: |s| format!("Poza zakresem — zostanie {s}"),
+    stats: "Statystyki",
+    stats_collect_lbl: "Zbieraj statystyki odtwarzania",
+    stats_collect_desc: "Zapisuje lokalnie, czego i jak długo słuchasz, na tym urządzeniu.",
+    stats_open: "Otwórz statystyki",
+    stats_clear: "Wyczyść dane statystyk",
+    stats_clear_confirm: "Usunąć całą historię odtwarzania?",
+    stats_cleared: "Historia odtwarzania wyczyszczona",
+    stats_empty: "Brak danych odtwarzania dla tego okresu",
+    stats_off: "Statystyki odtwarzania są wyłączone w ustawieniach",
+    stats_period_lbl: "Okres",
+    stats_today: "Dziś",
+    stats_7d: "7 dni",
+    stats_30d: "30 dni",
+    stats_12m: "12 miesięcy",
+    stats_all: "Cały czas",
+    stats_custom: "Niestandardowy",
+    stats_from: "Od (YYYY-MM-DD)",
+    stats_to: "Do (YYYY-MM-DD)",
+    stats_apply: "Zastosuj",
+    stats_invalid_range: "Wpisz poprawny zakres (YYYY-MM-DD), początek przed końcem.",
+    stats_total_time: "Czas słuchania",
+    stats_plays: "Odtworzenia",
+    stats_unique_tracks: "Unikalne utwory",
+    stats_avg_play: "Średnie odtwarzanie",
+    stats_completion: "Współczynnik ukończenia",
+    stats_active_days: "Aktywne dni",
+    stats_current_streak: "Obecna seria",
+    stats_longest_streak: "Najdłuższa seria",
+    stats_best_day: "Najbardziej aktywny dzień",
+    stats_activity: "Aktywność odtwarzania",
+    stats_top_tracks: "Najlepsze utwory",
+    stats_top_albums: "Najlepsze albumy",
+    stats_top_genres: "Najlepsze gatunki",
+    stats_by_hour: "Słuchanie według godzin",
+    stats_by_provider: "Według dostawcy",
+    stats_unknown_album: "Nieznany album",
+    stats_days: "dni",
+    stats_hours: "h",
+    stats_minutes: "min",
+    stats_seconds: "s",
+    stats_month_day,
+    stats_year_month,
     direction: Direction::Ltr,
 };
 
-fn pl_tracks(n: usize) -> String {
+fn n_tracks(n: usize) -> String {
     format!("{n} {}", slavic(n as u64, "utwór", "utwory", "utworów"))
 }
 
-fn pl_tracks_genitive(n: usize) -> String {
+fn n_tracks_genitive(n: usize) -> String {
     format!("{n} {}", slavic_genitive(n as u64, "utworu", "utworów"))
 }
 
-fn pl_plays(n: u64) -> String {
+fn n_plays(n: u64) -> String {
     format!(
         "{} {}",
         crate::util::format_count(n),
         slavic(n, "odtworzenie", "odtworzenia", "odtworzeń")
     )
+}
+
+const MONTHS: [&str; 12] = [
+    "sty", "lut", "mar", "kwi", "maj", "cze", "lip", "sie", "wrz", "paź", "lis", "gru",
+];
+
+fn stats_month_day(month: u32, day: u32) -> String {
+    format!("{} {}", day, MONTHS[(month - 1) as usize])
+}
+
+fn stats_year_month(year: i32, month: u32) -> String {
+    format!("{} {}", MONTHS[(month - 1) as usize], year)
 }

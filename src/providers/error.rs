@@ -98,6 +98,7 @@ fn classify_error(err: &anyhow::Error) -> ErrorKind {
             _ => ErrorKind::Other,
         };
     }
+    #[cfg(feature = "custom-providers")]
     if let Some(subsonic) = err.downcast_ref::<opensubsonic::Error>() {
         return super::subsonic::error_kind(subsonic);
     }

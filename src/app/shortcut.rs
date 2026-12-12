@@ -6,9 +6,8 @@
 //! Whatever still depends on live state (focused pane, open dialog, vim
 //! prefix timing, list-vs-history mode) is resolved in
 //! [`MusicPlayer::apply_shortcut`](crate::app::MusicPlayer::apply_shortcut).
-//! The subscription gates which matcher runs by open dialog, mirroring how
-//! the old handler swallowed everything but menu/jump keys while those
-//! dialogs were open.
+//! The subscription gates which matcher runs by open dialog: the context menu
+//! and the palette use their own tables, and the main table handles the rest.
 
 use iced::{
     event::Status,
@@ -72,6 +71,7 @@ pub enum Shortcut {
     PaletteStep(isize),
     PaletteEdge(bool),
     PaletteConfirm { play: bool },
+    PaletteTab(isize),
 }
 
 fn mods(modifiers: Modifiers) -> (bool, bool, bool) {
@@ -185,8 +185,7 @@ pub fn match_main(event: Event, status: Status, _window: window::Id) -> Option<M
     }
 }
 
-/// Context-menu table: arrows/enter drive the menu, everything else is
-/// swallowed exactly like before.
+/// Context-menu table: arrows/enter drive the menu; other keys are swallowed.
 #[allow(clippy::needless_pass_by_value)]
 pub fn match_menu(event: Event, status: Status, _window: window::Id) -> Option<Message> {
     let Event::Keyboard(iced::keyboard::Event::KeyPressed {
@@ -239,6 +238,7 @@ pub fn match_palette(event: Event, status: Status, _window: window::Id) -> Optio
         Code::Enter => s(Shortcut::PaletteConfirm {
             play: modifiers.shift(),
         }),
+        Code::Tab => s(Shortcut::PaletteTab(if modifiers.shift() { -1 } else { 1 })),
         _ => None,
     }
 }

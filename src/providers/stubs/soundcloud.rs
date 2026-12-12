@@ -1,0 +1,40 @@
+//! Stub used when the `provider-soundcloud` feature is off.
+
+use std::path::Path;
+
+use crate::{
+    providers::{ArtistDataKind, ArtistKindResult, SearchScope, SearchTab},
+    types::Track,
+};
+
+fn unavailable<T>() -> anyhow::Result<T> {
+    Err(anyhow::anyhow!("provider not compiled in this build"))
+}
+
+pub fn home_sections() -> anyhow::Result<Vec<crate::providers::HomeSection>> {
+    unavailable()
+}
+pub fn search(_query: &str, _scope: SearchScope, _offset: usize) -> (Vec<Track>, SearchTab) {
+    (Vec::new(), SearchTab::default())
+}
+pub fn search_more(_query: &str, _offset: usize) -> Vec<Track> {
+    Vec::new()
+}
+pub fn browse(_id: &str, _kind: &str) -> anyhow::Result<Vec<Track>> {
+    unavailable()
+}
+pub fn fetch_artist_kinds(
+    _id: &str,
+    _kinds: &[ArtistDataKind],
+    _tx: &std::sync::mpsc::Sender<ArtistKindResult>,
+) {
+}
+pub fn resolve_artist_id(_name: &str) -> anyhow::Result<Option<String>> {
+    unavailable()
+}
+pub fn resolve_id(_track: &Track) -> anyhow::Result<Option<Track>> {
+    unavailable()
+}
+pub fn download(_track: &Track, _download_dir: &Path) -> anyhow::Result<String> {
+    unavailable()
+}

@@ -7,13 +7,16 @@ use iced::{
     Color, Element, Length,
 };
 
-use super::styles::{
-    bg_secondary, button_style_album, button_style_primary, button_style_scope, fg_accent,
-    fg_secondary, icon_style_fg_muted, icon_style_primary,
+use super::{
+    primary_selection::selectable_input,
+    styles::{
+        bg_secondary, button_style_album, button_style_primary, button_style_scope, fg_accent,
+        fg_secondary, icon_style_fg_muted, icon_style_primary,
+    },
 };
 use crate::{
     app::{
-        dependency_dialog::DepOpState,
+        dependency_dialog::DepStatus,
         interaction::{CardTarget, HoverTarget, Pressed},
         pane::PaneId,
         ui::{
@@ -372,14 +375,13 @@ fn labeled<'a>(
     label: &'a str,
     element: Element<'a, Message, AppTheme>,
 ) -> Element<'a, Message, AppTheme> {
-    Column::with_children([
+    dir.column([
         Container::new(text(label))
             .padding([0.0, theme::SPACING_XS])
             .into(),
         element,
     ])
     .spacing(theme::SPACING_XS)
-    .align_x(dir.align())
     .into()
 }
 
@@ -388,7 +390,11 @@ pub fn disabled_text_input_row<'a>(
     label: &'a str,
     value: &str,
 ) -> Element<'a, Message, AppTheme> {
-    labeled(dir, label, raw_input(dir, value, "").into())
+    labeled(
+        dir,
+        label,
+        selectable_input(value, raw_input(dir, value, "")),
+    )
 }
 
 pub fn text_input_row<'a>(
@@ -396,12 +402,12 @@ pub fn text_input_row<'a>(
     label: &'a str,
     value: &str,
     placeholder: &'a str,
-    on_input: fn(String) -> Message,
+    on_input: impl Fn(String) -> Message + 'a,
 ) -> Element<'a, Message, AppTheme> {
     labeled(
         dir,
         label,
-        raw_input(dir, value, placeholder).on_input(on_input).into(),
+        selectable_input(value, raw_input(dir, value, placeholder).on_input(on_input)),
     )
 }
 
@@ -461,33 +467,33 @@ pub fn dep_progress_bar(
     .into()
 }
 
-/// Install-phase status (installing / installed / failed) for a dependency,
-/// shared by the startup dialog and the Settings Dependencies section so the
-/// status text can't drift. Returns `None` when there is no install state yet
-/// (e.g. an uninstalled dep, or a dep waiting on delete/base-state text), letting
-/// the caller layer its own branches on top.
-pub fn dep_install_status(
-    op: Option<&DepOpState>,
+/// Live status text for a dependency operation, shared by the startup dialog
+/// and the Settings Dependencies section so the wording can't drift. Returns
+/// `None` for `Idle`, letting the caller layer its own base-state text on top.
+pub fn dep_status_text(
+    status: &DepStatus,
     tr: &Strings,
 ) -> Option<Element<'static, Message, AppTheme>> {
-    let op = op?;
-    if op.installing {
-        let (downloaded, total) = op.progress;
-        return Some(if total > 0 {
-            dep_progress_bar(downloaded, total, tr)
+    match status {
+        DepStatus::Idle => None,
+        DepStatus::Installing { downloaded, total } => Some(if *total > 0 {
+            dep_progress_bar(*downloaded, *total, tr)
         } else {
             text(tr.deps_installing).style(fg_secondary()).into()
-        });
-    }
-    if let Some(res) = op.install_result.as_ref() {
-        return Some(match res {
-            Ok(()) => text(tr.deps_installed).style(fg_accent()).into(),
-            Err(e) => text((tr.deps_failed_detail)(e.as_str()))
+        }),
+        DepStatus::Installed => Some(text(tr.deps_installed).style(fg_accent()).into()),
+        DepStatus::InstallFailed(e) => Some(
+            text((tr.deps_failed_detail)(e))
                 .style(fg_secondary())
                 .into(),
-        });
+        ),
+        DepStatus::Deleting => Some(text(tr.deps_deleting).style(fg_secondary()).into()),
+        DepStatus::DeleteFailed(e) => Some(
+            text((tr.deps_delete_failed_detail)(e))
+                .style(fg_secondary())
+                .into(),
+        ),
     }
-    None
 }
 
 pub fn dialog_button(

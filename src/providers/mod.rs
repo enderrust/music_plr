@@ -12,15 +12,47 @@
 //! [`crate::types::Track`]s carrying that provider's id.
 
 mod artist_page;
+#[cfg(feature = "provider-audius")]
 mod audius;
+#[cfg(not(feature = "provider-audius"))]
+#[path = "stubs/audius.rs"]
+mod audius;
+#[cfg(feature = "provider-bandcamp")]
+mod bandcamp;
+#[cfg(not(feature = "provider-bandcamp"))]
+#[path = "stubs/bandcamp.rs"]
 mod bandcamp;
 mod error;
 pub(crate) mod home;
+#[cfg(feature = "custom-providers")]
 mod jellyfin;
+#[cfg(not(feature = "custom-providers"))]
+#[path = "stubs/jellyfin.rs"]
+mod jellyfin;
+#[cfg(feature = "provider-lastfm")]
 pub(crate) mod lastfm;
+#[cfg(not(feature = "provider-lastfm"))]
+#[path = "stubs/lastfm.rs"]
+pub(crate) mod lastfm;
+#[cfg(feature = "provider-musicbrainz")]
 mod musicbrainz;
+#[cfg(not(feature = "provider-musicbrainz"))]
+#[path = "stubs/musicbrainz.rs"]
+mod musicbrainz;
+#[cfg(feature = "custom-providers")]
 mod s3;
+#[cfg(not(feature = "custom-providers"))]
+#[path = "stubs/s3.rs"]
+mod s3;
+#[cfg(feature = "provider-soundcloud")]
 mod soundcloud;
+#[cfg(not(feature = "provider-soundcloud"))]
+#[path = "stubs/soundcloud.rs"]
+mod soundcloud;
+#[cfg(feature = "custom-providers")]
+mod subsonic;
+#[cfg(not(feature = "custom-providers"))]
+#[path = "stubs/subsonic.rs"]
 mod subsonic;
 mod youtube;
 pub(crate) mod ytdlp;
@@ -131,18 +163,6 @@ pub(crate) fn run_command_with_stdin_and_timeout(
 /// [`run_command_with_stdin_and_timeout`].
 pub(crate) fn run_command_with_timeout(cmd: &mut Command, timeout: Duration) -> Result<Output> {
     run_command_with_stdin_and_timeout(cmd, None, timeout)
-}
-
-/// Shared HTTP agent for keyless JSON providers (Last.fm, Bandcamp).
-pub(crate) fn http_agent() -> &'static ureq::Agent {
-    static AGENT: std::sync::OnceLock<ureq::Agent> = std::sync::OnceLock::new();
-    AGENT.get_or_init(|| {
-        ureq::config::Config::builder()
-            .timeout_connect(Some(std::time::Duration::from_secs(15)))
-            .timeout_global(Some(std::time::Duration::from_secs(30)))
-            .build()
-            .new_agent()
-    })
 }
 
 /// Shared multi-thread tokio runtime for async provider backends
@@ -286,7 +306,11 @@ pub fn refresh_provider_lists() {
 }
 
 fn build_offered_lists() -> OfferedLists {
-    let custom_servers = crate::data::custom_providers::all_provider_ids();
+    let custom_servers = if cfg!(feature = "custom-providers") {
+        crate::data::custom_providers::all_provider_ids()
+    } else {
+        Vec::new()
+    };
     let all: Vec<ProviderId> = ProviderId::builtin_all()
         .iter()
         .copied()
@@ -482,16 +506,20 @@ impl ProviderId {
 
     /// Built-in providers only, without consulting the custom-provider
     /// registry. Used by migrations and by [`all`](ProviderId::all).
-    pub fn builtin_all() -> &'static [ProviderId] {
-        &[
-            ProviderId::YouTube,
-            ProviderId::SoundCloud,
-            ProviderId::MusicBrainz,
-            ProviderId::Bandcamp,
-            ProviderId::Audius,
-            ProviderId::LastFm,
-            ProviderId::Local,
-        ]
+    pub fn builtin_all() -> Vec<ProviderId> {
+        let mut providers = vec![ProviderId::YouTube];
+        #[cfg(feature = "provider-soundcloud")]
+        providers.push(ProviderId::SoundCloud);
+        #[cfg(feature = "provider-musicbrainz")]
+        providers.push(ProviderId::MusicBrainz);
+        #[cfg(feature = "provider-bandcamp")]
+        providers.push(ProviderId::Bandcamp);
+        #[cfg(feature = "provider-audius")]
+        providers.push(ProviderId::Audius);
+        #[cfg(feature = "provider-lastfm")]
+        providers.push(ProviderId::LastFm);
+        providers.push(ProviderId::Local);
+        providers
     }
 
     /// Every provider, enabled or not: the built-ins plus the registered
@@ -499,7 +527,7 @@ impl ProviderId {
     /// migrations); the pickers use [`all`](ProviderId::all) and friends so
     /// switched-off providers stay out of the UI.
     pub fn known() -> Vec<ProviderId> {
-        let mut providers = Self::builtin_all().to_vec();
+        let mut providers = Self::builtin_all();
         providers.extend(ProviderId::custom_servers());
         providers
     }
@@ -796,8 +824,8 @@ impl<'de> Deserialize<'de> for CardData {
                 card,
                 subtitle: compat.subtitle,
             },
-            // v1.5.4 stored flat cards without an identity; the session
-            // migration fills the kind and provider from the owning view.
+            // v1.5.4-style cards without an identity get their kind and
+            // provider from the owning view during the session migration.
             None => Self::new(
                 LibraryKind::Album,
                 ProviderId::default(),
@@ -1018,7 +1046,6 @@ pub fn snapshot_playlist_tracks(provider: ProviderId, id: &str) -> Vec<Track> {
     }
 }
 
-/// Drop a deleted provider's cached playlists.
 pub fn forget_server_playlists(provider: ProviderId) {
     if let ProviderId::Custom(CustomProviderKind::S3, _) = provider {
         s3::forget_playlists(provider);
@@ -1208,8 +1235,8 @@ pub struct ArtistKindResult(
 /// thread, delivering one [`ArtistKindResult`] per kind as soon as its data
 /// is available (via the returned channel). Providers that get everything in
 /// one call (`YouTube`, `MusicBrainz`) send all kinds after that call;
-/// `SoundCloud`'s independent endpoints deliver incrementally, so one
-/// failing section no longer blanks the others.
+/// `SoundCloud`'s independent endpoints deliver incrementally, so a failing
+/// section does not blank the others.
 pub fn spawn_artist_kinds_fetch(
     provider: ProviderId,
     id: &str,
@@ -1441,6 +1468,8 @@ pub struct ProviderTrack {
     pub album: Option<crate::types::TrackAlbum>,
     #[serde(default)]
     pub play_count: u64,
+    #[serde(default)]
+    pub genres: Vec<String>,
 }
 
 /// Map of provider id -> that provider's identifier/url for a track.

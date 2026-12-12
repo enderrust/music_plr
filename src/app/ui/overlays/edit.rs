@@ -12,6 +12,7 @@ use crate::{
     app::{
         pane::MANUAL_SEARCH_PANE_ID,
         ui::{
+            primary_selection::selectable_input,
             shared_components::{
                 dialog_button, dialog_button_row, disabled_text_input_row, empty_state,
                 loading_state, scope_tab_row, search_button, text_button, text_input_row,
@@ -97,7 +98,7 @@ fn provider_row<'a>(
                 .map(|a| a.name.as_str())
                 .unwrap_or_default();
 
-            Column::with_children([
+            dir.column([
                 disabled_text_input_row(player.strings.direction, player.strings.lbl_id, &pt.id),
                 disabled_text_input_row(player.strings.direction, player.strings.lbl_url, &pt.url),
                 disabled_text_input_row(
@@ -127,18 +128,19 @@ fn provider_row<'a>(
                 .spacing(theme::SPACING_SM)
                 .into(),
                 disabled_text_input_row(player.strings.direction, player.strings.lbl_album, album),
+                disabled_text_input_row(
+                    player.strings.direction,
+                    player.strings.lbl_genres,
+                    &pt.genres.join(", "),
+                ),
             ])
             .spacing(theme::SPACING_XS)
-            .align_x(player.strings.direction.align())
             .into()
         }
         None => text(player.strings.not_linked).style(fg_secondary()).into(),
     };
 
-    Column::with_children([header, body])
-        .spacing(theme::SPACING_SM)
-        .align_x(player.strings.direction.align())
-        .into()
+    dir.column([header, body]).spacing(theme::SPACING_SM).into()
 }
 
 pub(super) fn view_edit_track<'a>(
@@ -150,6 +152,8 @@ pub(super) fn view_edit_track<'a>(
     if let Some(manual) = &edit.manual {
         return view_edit_manual_search(player, manual);
     }
+
+    let dir = player.strings.direction;
 
     // List every searchable provider plus any extra provider the track
     // already carries an identity for (e.g. Local for imported files), so
@@ -175,25 +179,22 @@ pub(super) fn view_edit_track<'a>(
         })
         .peekable();
 
-    let providers_block = Column::with_children([
-        text(player.strings.providers)
-            .style(fg_accent())
-            .size(theme::TEXT_SIZE_LG)
-            .into(),
-        if provider_rows.peek().is_none() {
-            text(player.strings.no_provider_data)
-                .style(fg_secondary())
-                .into()
-        } else {
-            Column::with_children(provider_rows)
-                .spacing(theme::SPACING_SM)
-                .align_x(player.strings.direction.align())
-                .into()
-        },
-    ])
-    .spacing(theme::SPACING_SM)
-    .align_x(player.strings.direction.align())
-    .into();
+    let providers_block = dir
+        .column([
+            text(player.strings.providers)
+                .style(fg_accent())
+                .size(theme::TEXT_SIZE_LG)
+                .into(),
+            if provider_rows.peek().is_none() {
+                text(player.strings.no_provider_data)
+                    .style(fg_secondary())
+                    .into()
+            } else {
+                dir.column(provider_rows).spacing(theme::SPACING_SM).into()
+            },
+        ])
+        .spacing(theme::SPACING_SM)
+        .into();
 
     let save_btn = dialog_button(player.strings.save)
         .style(button_style_primary())
@@ -201,47 +202,54 @@ pub(super) fn view_edit_track<'a>(
 
     let cancel_btn = dialog_button(player.strings.cancel).on_press(Message::CloseDialog);
 
-    let body = Column::with_children([
-        Column::with_children([
-            text_input_row(
-                player.strings.direction,
-                player.strings.lbl_title,
-                &edit.title,
-                player.strings.ph_track_title,
-                |v| Message::EditTrackField(EditTrackField::Title, v),
-            ),
-            text_input_row(
-                player.strings.direction,
-                player.strings.lbl_artist,
-                &edit.artist,
-                player.strings.ph_track_artist,
-                |v| Message::EditTrackField(EditTrackField::Artist, v),
-            ),
-        ])
-        .spacing(theme::SPACING_SM)
-        .into(),
-        providers_block,
-    ])
-    .spacing(theme::SPACING_MD)
-    .padding(scroll_padding())
-    .align_x(player.strings.direction.align());
-
-    let dialog = Column::with_children([
-        text(player.strings.edit_track)
-            .size(theme::TEXT_SIZE_LG)
+    let body = dir
+        .column([
+            Column::with_children([
+                text_input_row(
+                    player.strings.direction,
+                    player.strings.lbl_title,
+                    &edit.title,
+                    player.strings.ph_track_title,
+                    |v| Message::EditTrackField(EditTrackField::Title, v),
+                ),
+                text_input_row(
+                    player.strings.direction,
+                    player.strings.lbl_artist,
+                    &edit.artist,
+                    player.strings.ph_track_artist,
+                    |v| Message::EditTrackField(EditTrackField::Artist, v),
+                ),
+                text_input_row(
+                    player.strings.direction,
+                    player.strings.lbl_genres,
+                    &edit.genres,
+                    "",
+                    |v| Message::EditTrackField(EditTrackField::Genres, v),
+                ),
+            ])
+            .spacing(theme::SPACING_SM)
             .into(),
-        scrollable(body).height(Length::Fill).into(),
-        dialog_button_row(
-            player.strings.direction,
-            [cancel_btn.into(), save_btn.into()].into_iter(),
-        )
-        .into(),
-    ])
-    .spacing(theme::SPACING_MD)
-    .padding(theme::SPACING_MD)
-    .align_x(player.strings.direction.align())
-    .width(theme::DIALOG_WIDTH_XL)
-    .height(player.window_size.height * 0.7);
+            providers_block,
+        ])
+        .spacing(theme::SPACING_MD)
+        .padding(scroll_padding());
+
+    let dialog = dir
+        .column([
+            text(player.strings.edit_track)
+                .size(theme::TEXT_SIZE_LG)
+                .into(),
+            scrollable(body).height(Length::Fill).into(),
+            dialog_button_row(
+                player.strings.direction,
+                [cancel_btn.into(), save_btn.into()].into_iter(),
+            )
+            .into(),
+        ])
+        .spacing(theme::SPACING_MD)
+        .padding(theme::SPACING_MD)
+        .width(theme::DIALOG_WIDTH_XL)
+        .height(player.window_size.height * 0.7);
 
     view_dialog(dialog.into(), Message::CloseDialog)
 }
@@ -276,14 +284,16 @@ pub(super) fn view_edit_manual_search<'a>(
     let tr = player.strings;
 
     let placeholder = tr.search_placeholder(manual.provider);
-    let query = text_input(&placeholder, &manual.query)
-        .on_input(Message::EditTrackManualQuery)
-        .on_submit(Message::EditTrackManualRun)
-        .align_x(tr.direction.align())
-        .padding([theme::SPACING_SM, theme::SPACING_MD])
-        .id(edit_manual_search_input_id())
-        .width(Length::Fill)
-        .into();
+    let query = selectable_input(
+        &manual.query,
+        text_input(&placeholder, &manual.query)
+            .on_input(Message::EditTrackManualQuery)
+            .on_submit(Message::EditTrackManualRun)
+            .align_x(tr.direction.align())
+            .padding([theme::SPACING_SM, theme::SPACING_MD])
+            .id(edit_manual_search_input_id())
+            .width(Length::Fill),
+    );
     let search_btn = search_button(manual.can_run().then_some(Message::EditTrackManualRun));
 
     let scopes = scope_tab_row(

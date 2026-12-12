@@ -9,10 +9,13 @@ use super::{
 };
 use crate::{
     app::{
+        dependency_dialog::DepStatus,
         pane::{is_main_pane, PaneId},
         Dialog, ViewKind,
     },
-    data::{cache::StreamCache, thumbnails::ThumbnailIndex, JsonStore},
+    data::{
+        cache::StreamCache, listening_history::PlayEndReason, thumbnails::ThumbnailIndex, JsonStore,
+    },
     providers::SearchTab,
     types::Track,
 };
@@ -62,14 +65,17 @@ impl MusicPlayer {
         let s = self.audio.get_state();
         self.drain_audio_events();
         self.sync_playback_state(&s);
+        self.tick_listen(self.is_playing);
         self.register_pending_cache(&s);
         self.auto_advance(&s);
 
         self.update_media_controls_if_dirty();
         self.flush_session();
+        self.flush_stats(false);
         self.flush_server_playlist_renames();
 
         for pane in self.pane_ids_unsorted() {
+            self.refresh_stats_snapshot(pane);
             if self.pane(pane).lyrics.is_some() {
                 self.ensure_lyrics_for_current(pane);
                 self.flush_note_draft(pane);
@@ -88,10 +94,17 @@ impl MusicPlayer {
     }
 
     fn drain_audio_events(&mut self) {
+        let outdated = self.audio.take_outdated_hint();
         if let Some(err) = self.audio.take_error() {
             // A failed load never reports playing, so drop the spinner here.
             self.track_loading = false;
-            self.notify_error(err);
+            if outdated && !self.yt_dlp_hint_shown {
+                self.yt_dlp_hint_shown = true;
+                warn!("yt-dlp client failure: {err}");
+                self.notify(self.strings.deps_outdated_hint);
+            } else {
+                self.notify_error(err);
+            }
         }
         if let Some(event) = self.audio.take_client_event() {
             self.notify_client_event(event);
@@ -108,6 +121,7 @@ impl MusicPlayer {
         self.duration = s.duration;
         if self.track_loading && s.is_playing {
             self.track_loading = false;
+            self.yt_dlp_hint_shown = false;
         }
     }
 
@@ -136,6 +150,7 @@ impl MusicPlayer {
         if !(s.stream_finished && !s.is_playing && !self.track_loading) {
             return;
         }
+        self.finish_listen(PlayEndReason::Completed);
         if self.session.repeat {
             if let Some(track) = self.session.queue.current().cloned() {
                 self.play_track_internal(&track, track.source);
@@ -302,6 +317,7 @@ impl MusicPlayer {
             E::Next => self.next_track(),
             E::Previous => self.previous_track(),
             E::Stop => {
+                self.finish_listen(PlayEndReason::Stopped);
                 self.track_loading = false;
                 if self.is_playing {
                     self.toggle_play_pause();
@@ -385,7 +401,6 @@ impl MusicPlayer {
         tracks: Vec<crate::types::Track>,
         tab: SearchTab,
     ) {
-        // Apply to the slot that requested this search.
         if let Some((pane, idx)) = self.slot_for_request(rid) {
             if let ViewKind::Search(s) = &mut self.pane_mut(pane).history_entry_mut(idx).kind {
                 let count = if tab.is_track_tab() {
@@ -410,15 +425,21 @@ impl MusicPlayer {
         match result {
             BackendResult::DependencyProgress(kind, downloaded, total) => {
                 if let Some(op) = self.dep_ops.get_mut(&kind) {
-                    op.progress = (downloaded, total);
+                    op.set_progress(downloaded, total);
                 }
                 Task::none()
             }
             BackendResult::DependencyInstalled(kind, status) => {
+                let installed = status.is_ok();
                 if let Some(op) = self.dep_ops.get_mut(&kind) {
-                    op.installing = false;
-                    op.install_result = Some(status);
-                    op.progress = (0, 0);
+                    op.status = match status {
+                        Ok(()) => DepStatus::Installed,
+                        Err(e) => DepStatus::InstallFailed(e),
+                    };
+                    op.refresh(kind);
+                    if installed {
+                        op.update_available = None;
+                    }
                 }
                 // The startup dialog reads its completion/toast state from the
                 // shared `dep_ops` map rather than keeping its own copies.
@@ -426,8 +447,7 @@ impl MusicPlayer {
                     let any_ok = dialog.selected.iter().any(|k| {
                         self.dep_ops
                             .get(k)
-                            .and_then(|o| o.install_result.as_ref())
-                            .is_some_and(Result::is_ok)
+                            .is_some_and(|o| o.status == DepStatus::Installed)
                     });
                     if dialog.all_resolved(&self.dep_ops) && any_ok {
                         self.notify(self.strings.deps_installed_toast);
@@ -436,9 +456,33 @@ impl MusicPlayer {
                 Task::none()
             }
             BackendResult::DependencyDeleted(kind, status) => {
+                let deleted = status.is_ok();
                 if let Some(op) = self.dep_ops.get_mut(&kind) {
-                    op.deleting = false;
-                    op.delete_result = Some(status);
+                    op.status = match status {
+                        Ok(()) => DepStatus::Idle,
+                        Err(e) => DepStatus::DeleteFailed(e),
+                    };
+                    op.refresh(kind);
+                    if deleted {
+                        op.update_available = None;
+                    }
+                }
+                Task::none()
+            }
+            BackendResult::DependencyProbed { remote, results } => {
+                if remote {
+                    self.dep_probe_in_flight = false;
+                }
+                for (kind, probe) in results {
+                    let Some(op) = self.dep_ops.get_mut(&kind) else {
+                        continue;
+                    };
+                    op.version = probe.version;
+                    match probe.update {
+                        Some(Ok(tag)) => op.update_available = tag,
+                        Some(Err(e)) => debug!("{} update check failed: {e}", kind.name()),
+                        None => {}
+                    }
                 }
                 Task::none()
             }
@@ -471,8 +515,8 @@ impl MusicPlayer {
                 self.apply_artist_section(rid, provider, kind, *data);
                 self.capture_bounds_task()
             }
-            BackendResult::CardPlaylistReady(idx, name, tracks) => {
-                self.process_card_playlist_ready(idx, &name, &tracks);
+            BackendResult::CardPlaylistReady(name, tracks) => {
+                self.process_card_playlist_ready(&name, &tracks);
                 self.capture_bounds_task()
             }
             BackendResult::RadioResults(rid, tracks) => {
@@ -925,12 +969,18 @@ impl MusicPlayer {
         }
     }
 
-    fn process_card_playlist_ready(&mut self, idx: usize, name: &str, tracks: &[Track]) {
-        if idx < self.playlists.playlists.len() {
-            let count = self.playlists.insert_tracks_at(idx, tracks.iter(), PREPEND);
-            Self::seed_tracks_thumbnails(&mut self.thumbnail_index, tracks);
-            self.notify((self.strings.added_to)(count, name));
-        }
+    fn process_card_playlist_ready(&mut self, name: &str, tracks: &[Track]) {
+        let Some(idx) = self
+            .playlists
+            .playlists
+            .iter()
+            .position(|playlist| playlist.name == name)
+        else {
+            return;
+        };
+        let count = self.playlists.insert_tracks_at(idx, tracks.iter(), PREPEND);
+        Self::seed_tracks_thumbnails(&mut self.thumbnail_index, tracks);
+        self.notify((self.strings.added_to)(count, name));
     }
 
     fn process_radio_results(&mut self, rid: u64, tracks: Vec<Track>) {
@@ -1077,6 +1127,25 @@ mod tests {
         p.track_loading = true;
         p.process_media_event(&souvlaki::MediaControlEvent::Pause);
         assert!(!p.track_loading);
+    }
+
+    #[test]
+    fn card_playlist_results_follow_the_name_not_the_original_index() {
+        let mut p = MusicPlayer::new_with(config::Config::default());
+        p.playlists.create_at("Target", 0);
+        p.playlists.create_at("Other", 0);
+
+        let track = Track {
+            title: "Fetched".into(),
+            ..Track::default()
+        };
+        p.process_card_playlist_ready("Target", std::slice::from_ref(&track));
+
+        assert!(p.playlists.playlists[1]
+            .tracks
+            .iter()
+            .any(|t| t.title == "Fetched"));
+        assert!(p.playlists.playlists[0].tracks.is_empty());
     }
 
     #[test]

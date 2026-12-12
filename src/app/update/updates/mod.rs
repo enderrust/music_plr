@@ -12,15 +12,14 @@
 
 #[cfg(unix)]
 use std::os::unix::fs::PermissionsExt;
-use std::{
-    io::Read,
-    process::{Command, Stdio},
-    time::Duration,
-};
+use std::process::{Command, Stdio};
 
 use serde::Deserialize;
 
-use crate::app::{message::BackendResult, MusicPlayer};
+use crate::{
+    app::{message::BackendResult, MusicPlayer},
+    net,
+};
 
 /// Current app version (from `Cargo.toml` at compile time).
 pub const APP_VERSION: &str = env!("CARGO_PKG_VERSION");
@@ -34,29 +33,27 @@ const APP_RELEASE_TAG: &str = match option_env!("GOOSE_RELEASE_TAG") {
     _ => APP_VERSION,
 };
 
-/// Live status of the version-check / update pipeline, surfaced by the
-/// Settings `Updates` section and the update-toast logic.
+/// Live status of the version-check / update pipeline for this session,
+/// surfaced by the Settings `Updates` section and the update-toast logic.
 #[derive(Debug, Clone, PartialEq, Default)]
 pub enum UpdateStatus {
-    /// No check has been performed yet this session.
     #[default]
     Unchecked,
-    /// A version check is in flight.
     Checking,
-    /// Up to date.
     UpToDate,
-    /// A newer release is available for download.
     Available {
         version: String,
         release_url: String,
         asset_url: String,
     },
-    /// An update is being downloaded / applied.
     /// `progress` is `(downloaded, total)` in bytes.
-    Updating { progress: (u64, u64) },
+    Updating {
+        progress: (u64, u64),
+    },
     /// The update was downloaded and staged; the app is about to restart.
-    UpdateApplied { version: String },
-    /// Check or download failed.
+    UpdateApplied {
+        version: String,
+    },
     Error(String),
     /// Installed via a package manager — can't self-update.
     PackageManaged,
@@ -70,15 +67,12 @@ pub enum VersionCheckOutcome {
     PackageManaged,
     /// No newer stable release on this fork's GitHub Releases page.
     UpToDate,
-    /// A newer release is available for download.
     Available {
         version: String,
         release_url: String,
         asset_url: String,
     },
 }
-
-// ── package-manager detection ───────────────────────────────────────
 
 /// Check whether the running binary can be replaced — i.e. whether we have
 /// write access to the directory containing it. This is a direct permission
@@ -174,12 +168,9 @@ fn parse_release_key(tag: &str) -> Option<(u32, u32, u32, u32)> {
 /// running binary's major line are eligible for automatic updates.
 fn fetch_latest_version() -> Result<String, String> {
     let url = format!("https://api.github.com/repos/{GITHUB_REPO}/releases/latest");
-    let mut resp = agent()
+    let mut resp = net::agent()
         .get(&url)
-        .header(
-            "User-Agent",
-            &format!("goosemusic/{APP_VERSION} (https://github.com/{GITHUB_REPO})"),
-        )
+        .header("User-Agent", net::user_agent())
         .header("Accept", "application/vnd.github+json")
         .call()
         .map_err(|e| format!("GitHub release check failed: {e}"))?;
@@ -209,7 +200,7 @@ fn fetch_latest_version() -> Result<String, String> {
 /// expected digest. Rejects anything that isn't 64 hex characters.
 fn parse_sha256_sidecar(body: &str) -> Result<String, String> {
     let hex = body.split_whitespace().next().unwrap_or("").to_lowercase();
-    if hex.len() == 64 && hex.bytes().all(|b| b.is_ascii_hexdigit()) {
+    if net::is_sha256_hex(&hex) {
         Ok(hex)
     } else {
         Err("Release checksum file is invalid".to_string())
@@ -220,9 +211,9 @@ fn parse_sha256_sidecar(body: &str) -> Result<String, String> {
 /// means the release has no binary for this platform.
 fn fetch_expected_sha256(asset_url: &str) -> Result<String, String> {
     let url = format!("{asset_url}.sha256");
-    let mut resp = agent()
+    let resp = net::agent()
         .get(&url)
-        .header("User-Agent", &format!("goosemusic/{APP_VERSION}"))
+        .header("User-Agent", net::user_agent())
         .call()
         .map_err(|e| match e {
             ureq::Error::StatusCode(404) => {
@@ -233,11 +224,9 @@ fn fetch_expected_sha256(asset_url: &str) -> Result<String, String> {
             }
             _ => format!("Checksum download failed: {e}"),
         })?;
-    let body = resp
-        .body_mut()
-        .read_to_string()
-        .map_err(|e| format!("Checksum download failed: {e}"))?;
-    parse_sha256_sidecar(&body)
+    let body =
+        net::read_body(resp, |_, _| {}).map_err(|e| format!("Checksum download failed: {e}"))?;
+    parse_sha256_sidecar(&String::from_utf8_lossy(&body))
 }
 
 /// Release asset filename for the current compilation target, e.g.
@@ -287,19 +276,6 @@ fn version_gt(latest: &str, current: &str) -> bool {
 /// Compare a candidate release against the exact release tag embedded in this binary.
 fn is_update_available(latest: &str) -> bool {
     version_gt(latest, APP_RELEASE_TAG)
-}
-
-/// Shared `ureq` agent with timeouts so a dead GitHub endpoint can't hang a
-/// background thread indefinitely.
-fn agent() -> &'static ureq::Agent {
-    static AGENT: std::sync::OnceLock<ureq::Agent> = std::sync::OnceLock::new();
-    AGENT.get_or_init(|| {
-        ureq::config::Config::builder()
-            .timeout_connect(Some(Duration::from_secs(15)))
-            .timeout_global(Some(Duration::from_secs(30)))
-            .build()
-            .new_agent()
-    })
 }
 
 // ── background operations ────────────────────────────────────────────
@@ -390,13 +366,11 @@ fn download_and_staged_apply(
     url: &str,
     progress: impl Fn(u64, u64) + Send + 'static,
 ) -> std::result::Result<(), String> {
-    // 0. Fetch the expected SHA-256 sidecar published next to the asset.
     let expected_sha256 = fetch_expected_sha256(url)?;
 
-    // 1. Download the archive.
-    let resp = agent()
+    let resp = net::download_agent()
         .get(url)
-        .header("User-Agent", &format!("goosemusic/{APP_VERSION}"))
+        .header("User-Agent", net::user_agent())
         .call()
         .map_err(|e| match e {
             ureq::Error::StatusCode(404) => {
@@ -404,45 +378,15 @@ fn download_and_staged_apply(
             }
             _ => format!("Download request failed: {e}"),
         })?;
+    let bytes = net::read_body(resp, progress).map_err(|e| format!("Download read failed: {e}"))?;
 
-    let total = resp
-        .headers()
-        .get("content-length")
-        .and_then(|v| v.to_str().ok())
-        .and_then(|s| s.parse::<u64>().ok())
-        .unwrap_or(0);
-
-    let mut body = resp.into_body();
-    let mut reader = body.as_reader();
-    let mut bytes = Vec::new();
-    let mut downloaded: u64 = 0;
-    let mut last_sent: u64 = 0;
-    let step = (total / 50).max(8192);
-    let mut buf = [0u8; 8192];
-    loop {
-        let n = reader
-            .read(&mut buf)
-            .map_err(|e| format!("Download read failed: {e}"))?;
-        if n == 0 {
-            break;
-        }
-        bytes.extend_from_slice(&buf[..n]);
-        downloaded += n as u64;
-        if downloaded - last_sent >= step || downloaded >= total {
-            last_sent = downloaded;
-            progress(downloaded, total);
-        }
-    }
-
-    // 2. Verify SHA-256.
-    let actual = crate::deps::sha256(&bytes);
+    let actual = net::sha256(&bytes);
     if actual != expected_sha256 {
         return Err(format!(
             "Checksum mismatch — expected {expected_sha256}, got {actual}"
         ));
     }
 
-    // 3. Extract the binary from the archive.
     let exe = std::env::current_exe().map_err(|e| format!("Cannot resolve exe path: {e}"))?;
     let exe_dir = exe.parent().unwrap_or_else(|| std::path::Path::new("."));
 
@@ -468,7 +412,6 @@ fn download_and_staged_apply(
         return Err("Extraction failed".to_string());
     }
 
-    // Locate the binary inside the extracted directory.
     let binary_name = if cfg!(windows) {
         "goosemusic.exe"
     } else {
@@ -486,7 +429,6 @@ fn download_and_staged_apply(
         ));
     }
 
-    // 4. Copy to <exe_dir>/goosemusic.updating{.exe}.
     let staging_name = if cfg!(windows) {
         "goosemusic.updating.exe"
     } else {
@@ -495,14 +437,12 @@ fn download_and_staged_apply(
     let staged = exe_dir.join(staging_name);
     std::fs::copy(&new_binary, &staged).map_err(|e| format!("Cannot stage new binary: {e}"))?;
 
-    // 5. Make it executable (Unix).
     #[cfg(unix)]
     {
         std::fs::set_permissions(&staged, std::os::unix::fs::PermissionsExt::from_mode(0o755))
             .map_err(|e| format!("Cannot set permissions: {e}"))?;
     }
 
-    // 6. Write + spawn a detached updater that replaces the binary after exit.
     let pid = std::process::id();
     let old_str = exe.to_string_lossy().to_string();
     let new_str = staged.to_string_lossy().to_string();
@@ -563,8 +503,6 @@ pub fn cleanup_stale_update() {
         }
     }
 }
-
-// ── MusicPlayer integration ────────────────────────────────────────
 
 impl MusicPlayer {
     /// Begin a background version check. Idempotent while a check or update is

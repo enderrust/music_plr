@@ -20,9 +20,10 @@ use crate::{
         },
         library::LibraryKind,
     },
+    net,
     providers::{
-        download_file_path, http_agent, AlbumMeta, ArtistAlbumCard, ArtistDataKind, ArtistHeader,
-        ArtistPage, CardData, PlaylistWrite, ProviderId, RelatedArtistCard, SearchScope, SearchTab,
+        download_file_path, AlbumMeta, ArtistAlbumCard, ArtistDataKind, ArtistHeader, ArtistPage,
+        CardData, PlaylistWrite, ProviderId, RelatedArtistCard, SearchScope, SearchTab,
         ServerPlaylist,
     },
     types::{Track, TrackAlbum},
@@ -41,7 +42,7 @@ const CONTENT_PAGE: usize = 500;
 /// `StartIndex` (and replays page one forever) cannot spin here.
 const MAX_CONTENT_ITEMS: usize = 20_000;
 const RADIO_SIZE: usize = 50;
-const FIELDS: &str = "Album,AlbumId,AlbumArtist,AlbumArtists,Artists,ArtistItems,RunTimeTicks,PrimaryImageAspectRatio,ProductionYear,ChildCount,Overview,UserData,AlbumCount,SongCount,RecursiveItemCount";
+const FIELDS: &str = "Album,AlbumId,AlbumArtist,AlbumArtists,Artists,ArtistItems,Genres,RunTimeTicks,PrimaryImageAspectRatio,ProductionYear,ChildCount,Overview,UserData,AlbumCount,SongCount,RecursiveItemCount";
 
 #[derive(Clone)]
 struct Session {
@@ -85,6 +86,7 @@ struct ItemDto {
     album_id: Option<String>,
     artists: Option<Vec<String>>,
     artist_items: Option<Vec<NameId>>,
+    genres: Option<Vec<String>>,
     album_artist: Option<String>,
     album_artists: Option<Vec<NameId>>,
     image_tags: Option<HashMap<String, String>>,
@@ -155,7 +157,7 @@ fn token_header(session: &Session) -> String {
 fn authenticate(config: &CustomProvider) -> Result<Session> {
     let http = config.http().context("not an HTTP provider")?;
     let url = format!("{}/Users/AuthenticateByName", base_url(config));
-    let mut response = http_agent()
+    let mut response = net::agent()
         .post(&url)
         .header("Authorization", &auth_header())
         .header("Content-Type", "application/json")
@@ -213,7 +215,7 @@ fn get_json<T: serde::de::DeserializeOwned>(
     path: &str,
 ) -> Result<T> {
     let url = format!("{}{path}", base_url(config));
-    let mut response = http_agent()
+    let mut response = net::agent()
         .get(&url)
         .header("Authorization", &token_header(session))
         .header("Accept", "application/json")
@@ -231,7 +233,7 @@ fn post_json<T: serde::de::DeserializeOwned>(
     path: &str,
 ) -> Result<T> {
     let url = format!("{}{path}", base_url(config));
-    let mut response = http_agent()
+    let mut response = net::agent()
         .post(&url)
         .header("Authorization", &token_header(session))
         .header("Accept", "application/json")
@@ -245,7 +247,7 @@ fn post_json<T: serde::de::DeserializeOwned>(
 
 fn post_empty(config: &CustomProvider, session: &Session, path: &str) -> Result<()> {
     let url = format!("{}{path}", base_url(config));
-    http_agent()
+    net::agent()
         .post(&url)
         .header("Authorization", &token_header(session))
         .send_empty()
@@ -255,7 +257,7 @@ fn post_empty(config: &CustomProvider, session: &Session, path: &str) -> Result<
 
 fn delete_resource(config: &CustomProvider, session: &Session, path: &str) -> Result<()> {
     let url = format!("{}{path}", base_url(config));
-    http_agent()
+    net::agent()
         .delete(&url)
         .header("Authorization", &token_header(session))
         .call()
@@ -477,7 +479,7 @@ fn track_from_item(
         .as_ref()
         .and_then(|data| data.play_count)
         .unwrap_or(0);
-    Track::from_provider_artists_with_count(
+    let mut track = Track::from_provider_artists_with_count(
         provider,
         item.id.clone(),
         stream_url(config, session, &item.id),
@@ -488,7 +490,9 @@ fn track_from_item(
         album,
         artist_ids,
         play_count,
-    )
+    );
+    track.set_provider_genres(provider, item.genres.iter().flatten().cloned());
+    track
 }
 
 fn artist_card(
@@ -1070,7 +1074,7 @@ pub fn rename_playlist(provider: ProviderId, playlist_id: &str, name: &str) -> R
         serde_json::Value::String(name.to_string()),
     );
     let url = format!("{}/Items/{}", base_url(&config), urlencode(playlist_id));
-    http_agent()
+    net::agent()
         .post(&url)
         .header("Authorization", &token_header(&session))
         .header("Content-Type", "application/json")
@@ -1184,7 +1188,7 @@ pub fn download(
         .context("Jellyfin track has no server id")?;
     let url = download_url(&config, &session, id);
     let output_path = download_file_path(download_dir, id);
-    super::download_to_file(ureq::get(&url), &output_path, "Jellyfin")?;
+    super::download_to_file(net::stream_agent().get(&url), &output_path, "Jellyfin")?;
     Ok(output_path.to_string_lossy().into_owned())
 }
 
@@ -1342,7 +1346,7 @@ pub fn test_connection(server_url: &str, username: &str, password: &str) -> Resu
     };
     authenticate(&config)?;
     let url = format!("{}/System/Info/Public", base_url(&config));
-    let mut response = http_agent()
+    let mut response = net::agent()
         .get(&url)
         .call()
         .with_context(|| format!("request to {url} failed"))?;

@@ -17,6 +17,7 @@ use crate::{
         interaction::{DragState, TrackListSearch, TrackPos},
         message::{BackendResult, Message},
         pane::{Pane, PaneId},
+        stats::PendingListen,
         translate_dialog::TranslationRequest,
         ui,
         update::operation::CaptureBounds,
@@ -25,9 +26,9 @@ use crate::{
     audio::AudioPlayer,
     data::{
         cache::StreamCache, config::Config, custom_providers::CustomProviderStore,
-        downloads::DownloadRegistry, library::LibraryStore, playlists::PlaylistStore,
-        search_history::SearchHistory, session::SessionState, thumbnails::ThumbnailIndex,
-        JsonStore,
+        downloads::DownloadRegistry, library::LibraryStore, listening_history::ListeningHistory,
+        palette_state::PaletteState, playlists::PlaylistStore, search_history::SearchHistory,
+        session::SessionState, thumbnails::ThumbnailIndex, JsonStore,
     },
     i18n::Strings,
     load_state::LoadState,
@@ -170,6 +171,8 @@ pub struct MusicPlayer {
     pub lyrics_requests: std::collections::HashSet<(String, crate::lyrics::LyricsProvider)>,
 
     pub search_history: SearchHistory,
+    /// Palette's recently run commands, kept in memory and saved on change.
+    pub palette_state: PaletteState,
     pub stream_cache: StreamCache,
     pub pending_cache_id: Option<PendingCache>,
     /// Per-track volume-normalization gains, computed in the background and
@@ -180,6 +183,9 @@ pub struct MusicPlayer {
     pub pending_normalization_id: Option<String>,
 
     pub clipboard: Vec<Track>,
+    /// Last text published to the Wayland PRIMARY selection, so repeated
+    /// selection events don't re-own it on every mouse move.
+    pub last_primary_selection: Option<String>,
     pub last_click: Option<(TrackPos, std::time::Instant)>,
     pub selection_anchor: Option<TrackPos>,
     pub pending_vim_g: Option<Instant>,
@@ -232,6 +238,19 @@ pub struct MusicPlayer {
     pub window_size: iced::Size,
 
     pub update_status: crate::app::update::UpdateStatus,
+
+    /// Set once per broken-playback streak so the "yt-dlp may be out of date"
+    /// hint doesn't repeat for every failing track.
+    pub yt_dlp_hint_shown: bool,
+    /// A dependency probe (version resolution and release lookup) is in flight,
+    /// guarding against duplicate checks.
+    pub dep_probe_in_flight: bool,
+
+    pub listen_history: ListeningHistory,
+    pub pending_listen: Option<PendingListen>,
+    pub listen_tick_at: Option<Instant>,
+    pub stats_dirty: bool,
+    pub last_stats_flush: Instant,
 }
 
 impl Default for MusicPlayer {
@@ -307,6 +326,7 @@ impl MusicPlayer {
         let mut player = Self {
             audio: AudioPlayer::new(0.8),
             search_history: SearchHistory::load(),
+            palette_state: PaletteState::load(),
             stream_cache: StreamCache::new(config.cache_max_size_mb),
             pending_cache_id: None,
             normalization_cache: crate::audio::load_gains(),
@@ -321,6 +341,13 @@ impl MusicPlayer {
             progress_at: Instant::now(),
             duration: 0.0,
             download_registry: DownloadRegistry::load_migrated(),
+            listen_history: ListeningHistory::load(),
+            pending_listen: None,
+            listen_tick_at: None,
+            stats_dirty: false,
+            last_stats_flush: Instant::now()
+                .checked_sub(std::time::Duration::from_mins(1))
+                .unwrap_or_else(Instant::now),
             notification: None,
             artist_error_dedup: None,
             track_loading: false,
@@ -365,13 +392,19 @@ impl MusicPlayer {
             rendered_shape: Vec::new(),
             window_size: iced::Size::default(),
             clipboard: Vec::new(),
+            last_primary_selection: None,
             last_click: None,
             selection_anchor: None,
             pending_vim_g: None,
             muted_volume: None,
             strings,
-            dep_ops: std::collections::HashMap::new(),
+            dep_ops: crate::deps::DepKind::all()
+                .iter()
+                .map(|&kind| (kind, DepOpState::detected(kind)))
+                .collect(),
             update_status: crate::app::update::UpdateStatus::default(),
+            yt_dlp_hint_shown: false,
+            dep_probe_in_flight: false,
         };
 
         // Linux and macOS need no window handle, so start immediately. Windows
@@ -394,6 +427,7 @@ impl MusicPlayer {
         if player.config.check_updates_on_startup {
             player.check_for_updates();
         }
+        player.start_dep_probe(player.config.check_dep_updates_on_startup);
         player
     }
 
@@ -445,7 +479,6 @@ impl MusicPlayer {
         self.pane(id).view_data()
     }
 
-    /// Mutably borrow a pane's active view state.
     #[inline]
     pub fn view_data_in_mut(&mut self, id: PaneId) -> &mut ViewData {
         self.pane_mut(id).view_data_mut()
