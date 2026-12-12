@@ -23,7 +23,7 @@ fn one() -> f32 {
     1.0
 }
 
-#[derive(Debug, Clone, Default, Deserialize)]
+#[derive(Debug, Clone, Deserialize)]
 #[serde(default)]
 pub struct RiceTheme {
     pub bg: Option<String>,
@@ -53,15 +53,15 @@ pub struct RiceTheme {
     /// `cover` (default), `contain`, `crop` (same as cover), or `stretch`.
     pub bg_image_fit: Option<String>,
 
-    #[serde(deserialize_with = "de_scale", default)]
+    #[serde(default = "one", deserialize_with = "de_scale")]
     pub spacing_scale: f32,
-    #[serde(deserialize_with = "de_scale", default)]
+    #[serde(default = "one", deserialize_with = "de_scale")]
     pub radius_scale: f32,
-    #[serde(deserialize_with = "de_scale", default)]
+    #[serde(default = "one", deserialize_with = "de_scale")]
     pub text_scale: f32,
-    #[serde(deserialize_with = "de_scale", default)]
+    #[serde(default = "one", deserialize_with = "de_scale")]
     pub icon_scale: f32,
-    #[serde(deserialize_with = "de_scale", default)]
+    #[serde(default = "one", deserialize_with = "de_scale")]
     pub dialog_scale: f32,
 
     pub sidebar_width: Option<f32>,
@@ -77,6 +77,55 @@ pub struct RiceTheme {
     pub chart_height: Option<f32>,
     pub tooltip_height: Option<f32>,
     pub queue_width_ratio: Option<f32>,
+}
+
+impl Default for RiceTheme {
+    fn default() -> Self {
+        Self {
+            bg: None,
+            bg_secondary: None,
+            bg_tertiary: None,
+            bg_hover: None,
+            bg_current: None,
+            accent: None,
+            accent_hover: None,
+            button: None,
+            button_hover: None,
+            fg: None,
+            fg_accent: None,
+            fg_secondary: None,
+            fg_muted: None,
+            overlay: None,
+            danger: None,
+            danger_hover: None,
+            fg_on_accent: None,
+            fg_on_danger: None,
+            font_family: None,
+            font_file: None,
+            transparent_window: false,
+            bg_image: None,
+            bg_image_opacity: None,
+            bg_image_fit: None,
+            spacing_scale: 1.0,
+            radius_scale: 1.0,
+            text_scale: 1.0,
+            icon_scale: 1.0,
+            dialog_scale: 1.0,
+            sidebar_width: None,
+            row_height: None,
+            thumbnail_size: None,
+            playbar_thumbnail_size: None,
+            queue_min_width: None,
+            track_leading_width: None,
+            card_width: None,
+            card_image_size: None,
+            rail_height: None,
+            bar_height: None,
+            chart_height: None,
+            tooltip_height: None,
+            queue_width_ratio: None,
+        }
+    }
 }
 
 fn de_scale<'de, D>(deserializer: D) -> Result<f32, D::Error>
@@ -103,7 +152,7 @@ impl RiceTheme {
     }
 
     pub fn apply_palette(&self, palette: &mut Palette) {
-        let mut set = |slot: &mut Color, value: &Option<String>, name: &str| {
+        let set = |slot: &mut Color, value: &Option<String>, name: &str| {
             if let Some(raw) = value {
                 match parse_hex_color(raw) {
                     Some(color) => *slot = color,
@@ -307,10 +356,18 @@ impl Default for Metrics {
     }
 }
 
+fn scale(v: f32) -> f32 {
+    if v > 0.0 {
+        v
+    } else {
+        1.0
+    }
+}
+
 impl Metrics {
     pub fn from_rice(rice: &RiceTheme) -> Self {
         let mut m = Self::default();
-        let spacing = |v: f32| v * rice.spacing_scale.max(0.01);
+        let spacing = |v: f32| v * scale(rice.spacing_scale);
         m.spacing_xxs = spacing(m.spacing_xxs);
         m.spacing_xs = spacing(m.spacing_xs);
         m.spacing_2xs = spacing(m.spacing_2xs);
@@ -319,21 +376,21 @@ impl Metrics {
         m.spacing_lg = spacing(m.spacing_lg);
         m.spacing_xl = spacing(m.spacing_xl);
         m.spacing_2xl = spacing(m.spacing_2xl);
-        m.radius_sm *= rice.radius_scale.max(0.01);
-        m.radius_md *= rice.radius_scale.max(0.01);
-        m.radius_lg *= rice.radius_scale.max(0.01);
-        m.icon_size_sm *= rice.icon_scale.max(0.01);
-        m.icon_size_md *= rice.icon_scale.max(0.01);
-        m.icon_size_lg *= rice.icon_scale.max(0.01);
-        m.spinner_size *= rice.icon_scale.max(0.01);
-        m.text_size_xs *= rice.text_scale.max(0.01);
-        m.text_size_sm *= rice.text_scale.max(0.01);
-        m.text_size_md *= rice.text_scale.max(0.01);
-        m.text_size_lg *= rice.text_scale.max(0.01);
-        m.text_size_xl *= rice.text_scale.max(0.01);
-        m.dialog_width *= rice.dialog_scale.max(0.01);
-        m.dialog_width_lg *= rice.dialog_scale.max(0.01);
-        m.dialog_width_xl *= rice.dialog_scale.max(0.01);
+        m.radius_sm *= scale(rice.radius_scale);
+        m.radius_md *= scale(rice.radius_scale);
+        m.radius_lg *= scale(rice.radius_scale);
+        m.icon_size_sm *= scale(rice.icon_scale);
+        m.icon_size_md *= scale(rice.icon_scale);
+        m.icon_size_lg *= scale(rice.icon_scale);
+        m.spinner_size *= scale(rice.icon_scale);
+        m.text_size_xs *= scale(rice.text_scale);
+        m.text_size_sm *= scale(rice.text_scale);
+        m.text_size_md *= scale(rice.text_scale);
+        m.text_size_lg *= scale(rice.text_scale);
+        m.text_size_xl *= scale(rice.text_scale);
+        m.dialog_width *= scale(rice.dialog_scale);
+        m.dialog_width_lg *= scale(rice.dialog_scale);
+        m.dialog_width_xl *= scale(rice.dialog_scale);
         if let Some(v) = rice.sidebar_width {
             m.sidebar_width = v;
         }
@@ -450,6 +507,29 @@ mod tests {
         assert_eq!(m.sidebar_width, 260.0);
         assert_eq!(m.radius_md, 6.0);
         assert_eq!(m.row_height, 48.0);
+    }
+
+    #[test]
+    fn absent_scales_default_to_upstream_size() {
+        // Regression: derived Default gave scales of 0.0, shrinking the
+        // whole UI to 1% whenever theme.json was missing or partial.
+        for rice in [
+            RiceTheme::default(),
+            serde_json::from_str("{}").unwrap(),
+            serde_json::from_str(r##"{"accent":"#ff0000"}"##).unwrap(),
+        ] {
+            let m = Metrics::from_rice(&rice);
+            assert_eq!(m.spacing_md, 12.0);
+            assert_eq!(m.text_size_md, 15.0);
+            assert_eq!(m.radius_md, 12.0);
+            assert_eq!(m.icon_size_md, 16.0);
+            assert_eq!(m.dialog_width, 300.0);
+            assert_eq!(m.spinner_size, 28.0);
+            assert_eq!(m.sidebar_width, 300.0);
+        }
+        assert_eq!(scale(0.0), 1.0);
+        assert_eq!(scale(-3.0), 1.0);
+        assert_eq!(scale(2.0), 2.0);
     }
 
     #[test]
