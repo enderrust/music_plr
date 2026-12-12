@@ -1,7 +1,10 @@
 use super::MusicPlayer;
 use crate::{
     app::{custom_provider::ConnectionTest, message::BackendResult},
-    data::{config, custom_providers, custom_providers::CustomProviderKind, JsonStore},
+    data::{
+        config, custom_providers, custom_providers::CustomProviderKind,
+        listening_history::PlayEndReason, JsonStore,
+    },
     providers::ProviderId,
     theme::AppTheme,
 };
@@ -25,12 +28,16 @@ pub enum SettingsChange {
     TranslationApiKey(String),
     TranslationModel(String),
     CheckUpdatesOnStartup(bool),
+    /// Whether the app looks for a newer app-managed `yt-dlp` at startup.
+    CheckDepUpdatesOnStartup(bool),
     /// Switch a provider off (or back on) in Settings. Disabled providers are
     /// hidden from every picker, submenu and server-playlist group.
     ProviderEnabled(crate::providers::ProviderId, bool),
     /// Switch a lyrics provider off (or back on) in Settings. Disabled lyrics
     /// providers disappear from the lyrics provider picker.
     LyricsProviderEnabled(crate::lyrics::LyricsProvider, bool),
+    /// Enable or disable listening-event recording.
+    CollectStats(bool),
 }
 
 impl MusicPlayer {
@@ -121,29 +128,46 @@ impl MusicPlayer {
                     self.check_for_updates();
                 }
             }
-            SettingsChange::ProviderEnabled(provider, enabled) => {
-                self.set_config(|c| {
-                    if enabled {
-                        c.disabled_providers.remove(&provider);
-                    } else {
-                        c.disabled_providers.insert(provider);
-                    }
-                });
-                self.reconcile_provider_refs();
-                self.save_session();
-                if enabled && provider.is_custom() {
-                    // A server's playlist index is hidden while it is off, so
-                    // fetch it again as soon as it comes back.
-                    let _ = self.refresh_server_playlists(Some(provider));
+            SettingsChange::CheckDepUpdatesOnStartup(enabled) => {
+                self.set_config(|c| c.check_dep_updates_on_startup = enabled);
+                if enabled {
+                    self.start_dep_probe(true);
                 }
+            }
+            SettingsChange::ProviderEnabled(provider, enabled) => {
+                self.set_provider_enabled(provider, enabled);
             }
             SettingsChange::LyricsProviderEnabled(provider, enabled) => {
                 self.set_lyrics_provider_enabled(provider, enabled);
             }
+            SettingsChange::CollectStats(enabled) => {
+                if !enabled {
+                    self.finish_and_flush_stats(PlayEndReason::Stopped);
+                }
+                self.set_config(|c| c.collect_stats = enabled);
+            }
+        }
+    }
+
+    fn set_provider_enabled(&mut self, provider: ProviderId, enabled: bool) {
+        self.set_config(|c| {
+            if enabled {
+                c.disabled_providers.remove(&provider);
+            } else {
+                c.disabled_providers.insert(provider);
+            }
+        });
+        self.reconcile_provider_refs();
+        self.save_session();
+        if enabled && provider.is_custom() {
+            // A server's playlist index is hidden while it is off, so
+            // fetch it again as soon as it comes back.
+            let _ = self.refresh_server_playlists(Some(provider));
         }
     }
 
     pub fn handle_settings_reset_defaults(&mut self) {
+        self.finish_and_flush_stats(PlayEndReason::Stopped);
         self.config = config::Config::default();
         self.set_config(|_| {});
         crate::deps::set_cookie_browser(self.config.cookie_browser.clone());
@@ -443,6 +467,7 @@ mod tests {
     }
 
     #[test]
+    #[cfg(feature = "provider-soundcloud")]
     fn switching_a_provider_off_hides_it_from_every_picker() {
         let _guard = lock();
         let mut player = player();
@@ -472,6 +497,7 @@ mod tests {
     }
 
     #[test]
+    #[cfg(feature = "provider-bandcamp")]
     fn a_disabled_provider_keeps_its_tracks_playable() {
         let _guard = lock();
         let mut player = player();
@@ -489,6 +515,7 @@ mod tests {
     }
 
     #[test]
+    #[cfg(feature = "provider-lastfm")]
     fn resetting_defaults_switches_every_provider_back_on() {
         let _guard = lock();
         let mut player = player();

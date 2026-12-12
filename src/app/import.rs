@@ -119,7 +119,6 @@ impl ImportPlaylistDialog {
         None
     }
 
-    /// Fill the CSV column fields with the selected preset's headers.
     pub fn apply_csv_preset(&mut self, preset: CsvPreset) {
         self.csv_preset = preset;
         let (name, artist, album) = preset.columns();
@@ -128,7 +127,6 @@ impl ImportPlaylistDialog {
         self.csv_album_col = album;
     }
 
-    /// Whether the Select action is currently allowed.
     pub fn can_select(&self) -> bool {
         match self.method {
             ImportMethod::Native | ImportMethod::Csv => true,
@@ -333,11 +331,13 @@ pub(crate) fn build_reference_track(title: String, artist: String, album: String
             thumbnail: String::new(),
             album: album_pt,
             play_count: 0,
+            genres: Vec::new(),
         },
     );
     Track {
         title,
         artists: (!artist.is_empty()).then_some(artist).into_iter().collect(),
+        genres: Vec::new(),
         source: ProviderId::Local,
         providers,
     }
@@ -373,11 +373,13 @@ pub(crate) fn build_file_track(path: &Path, name: String, artist: String, album:
             thumbnail: String::new(),
             album: album_pt,
             play_count: 0,
+            genres: Vec::new(),
         },
     );
     Track {
         title,
         artists: (!artist.is_empty()).then_some(artist).into_iter().collect(),
+        genres: Vec::new(),
         source: ProviderId::Local,
         providers,
     }
@@ -446,38 +448,30 @@ mod tests {
     }
 
     #[test]
-    fn conflicting_skeletons_detected() {
-        let dialog = ImportPlaylistDialog {
-            patterns: vec![
-                "{name} - {artist}.{ext}".to_string(),
-                "{artist} - {name}.{ext}".to_string(),
-            ],
-            ..Default::default()
-        };
-        assert!(dialog.conflict_pair().is_some());
-    }
-
-    #[test]
-    fn non_conflicting_skeletons_ok() {
-        let dialog = ImportPlaylistDialog {
-            patterns: vec![
-                "{name} - {artist}.{ext}".to_string(),
-                "{name} - {artist}.{mp3}".to_string(),
-            ],
-            ..Default::default()
-        };
-        assert!(dialog.conflict_pair().is_none());
-    }
-
-    #[test]
-    fn wildcard_ext_not_conflicting() {
-        let dialog = ImportPlaylistDialog {
-            patterns: vec![
-                "{name} - {artist}.{ext}".to_string(),
-                "{name} - {artist}.{*}".to_string(),
-            ],
-            ..Default::default()
-        };
-        assert!(dialog.conflict_pair().is_none());
+    fn skeleton_conflicts_are_detected() {
+        for (patterns, conflicting) in [
+            (
+                vec!["{name} - {artist}.{ext}", "{artist} - {name}.{ext}"],
+                true,
+            ),
+            (
+                vec!["{name} - {artist}.{ext}", "{name} - {artist}.{mp3}"],
+                false,
+            ),
+            (
+                vec!["{name} - {artist}.{ext}", "{name} - {artist}.{*}"],
+                false,
+            ),
+        ] {
+            let dialog = ImportPlaylistDialog {
+                patterns: patterns.iter().map(ToString::to_string).collect(),
+                ..Default::default()
+            };
+            assert_eq!(
+                dialog.conflict_pair().is_some(),
+                conflicting,
+                "{patterns:?}"
+            );
+        }
     }
 }

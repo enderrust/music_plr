@@ -17,6 +17,7 @@ pub(crate) mod lyrics;
 mod overlays;
 mod playbar;
 mod playlist;
+pub(crate) mod primary_selection;
 pub(crate) mod progress_bar;
 mod queue;
 pub(crate) mod right_click;
@@ -26,6 +27,13 @@ mod shared_components;
 mod sidebar;
 pub(crate) mod spinner;
 mod split;
+#[cfg(feature = "stats")]
+mod stats;
+#[cfg(not(feature = "stats"))]
+#[path = "stats_stub.rs"]
+mod stats;
+#[cfg(feature = "stats")]
+mod stats_chart;
 mod styles;
 mod track_list;
 pub(super) mod track_list_search;
@@ -58,7 +66,6 @@ pub fn card_row_id(pane: PaneId, rail: crate::app::update::operation::RailKey) -
     Id::from(format!("card_row:{pane}:{}", rail.slug()))
 }
 
-/// The message a scrollable reports when it moves to `offset`.
 pub(crate) fn scrolled(
     target: crate::app::update::operation::ScrollTarget,
     offset: iced::widget::scrollable::AbsoluteOffset,

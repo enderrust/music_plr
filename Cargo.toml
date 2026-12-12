@@ -1,6 +1,6 @@
 [package]
 name = "goosemusic"
-version = "1.7.0"
+version = "1.8.1"
 edition = "2021"
 description = "A music player with YouTube search, local playback, and OS media controls"
 license = "MIT"
@@ -20,6 +20,27 @@ strip = true
 [features]
 # Opt-in developer tools (F12/Comet); never part of a default release build.
 devtools = ["iced/debug"]
+# Everything below defaults on (upstream parity). Fork release builds pass
+# --no-default-features to drop the unused providers/stats/custom servers:
+# smaller binary, less RAM, no dead HTTP stacks.
+default = [
+    "custom-providers",
+    "lyrics-extra",
+    "provider-audius",
+    "provider-bandcamp",
+    "provider-lastfm",
+    "provider-musicbrainz",
+    "provider-soundcloud",
+    "stats",
+]
+custom-providers = ["dep:opensubsonic"]
+lyrics-extra = []
+provider-audius = []
+provider-bandcamp = ["dep:bandcamp"]
+provider-lastfm = []
+provider-musicbrainz = ["dep:musicbrainz_rs"]
+provider-soundcloud = ["dep:rsoundcloud"]
+stats = []
 
 [dependencies]
 # `linux-theme-detection` is omitted: the app always supplies its own theme,
@@ -33,7 +54,6 @@ iced = { version = "0.14", default-features = false, features = [
     "tiny-skia",
     "crisp",
     "web-colors",
-    "x11",
     "wayland",
 ] }
 # Pinned to the same version iced resolves to, so we can implement the
@@ -48,7 +68,21 @@ tokio = { version = "1", features = ["rt-multi-thread", "time", "sync", "macros"
 serde = { version = "1", features = ["derive", "rc"] }
 serde_json = "1"
 rodio = { version = "0.23", default-features = false, features = ["playback"] }
-symphonia = { version = "0.6", features = ["all"] }
+symphonia = { version = "0.6", default-features = false, features = [
+    "aac",
+    "aiff",
+    "alac",
+    "flac",
+    "id3v1",
+    "id3v2",
+    "isomp4",
+    "mp3",
+    "ogg",
+    "opt-simd",
+    "pcm",
+    "vorbis",
+    "wav",
+] }
 directories = "6"
 anyhow = "1"
 ureq = { version = "3", features = ["json"] }
@@ -59,12 +93,13 @@ rfd = "0.17"
 souvlaki = { version = "0.8", default-features = false, features = ["use_zbus"] }
 tracing = "0.1"
 tracing-subscriber = { version = "0.3", features = ["env-filter", "registry"] }
-musicbrainz_rs = { version = "0.14", features = ["sync"] }
+musicbrainz_rs = { version = "0.14", features = ["sync"], optional = true }
 innertube-rs = "0.10.1"
-bandcamp = "0.3.4"
-rsoundcloud = "0.2"
-opensubsonic = "0.6.1"
+bandcamp = { version = "0.3.4", optional = true }
+rsoundcloud = { version = "0.2", optional = true }
+opensubsonic = { version = "0.6.1", optional = true }
 csv = "1"
+chrono = "0.4"
 sys-locale = "0.3"
 sha2 = "0.11"
 unicode-normalization = "0.1.26"

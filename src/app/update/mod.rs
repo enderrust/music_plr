@@ -29,11 +29,17 @@ pub mod operation;
 mod palette;
 mod playback;
 mod playlists;
+mod primary_selection;
 mod search;
 mod selection;
 mod server_playlists;
 mod session;
 pub mod settings;
+#[cfg(feature = "stats")]
+mod stats;
+#[cfg(not(feature = "stats"))]
+#[path = "stats_stub.rs"]
+mod stats;
 pub use settings::SettingsChange;
 mod tick;
 mod translate;
@@ -46,7 +52,6 @@ pub use updates::{
 
 const DOUBLE_CLICK_MS: u128 = 300;
 
-/// Insert position for prepending tracks to a playlist.
 pub(crate) const PREPEND: usize = 0;
 
 /// Download thumbnails for the given `(provider, id, url)` triples. `id`

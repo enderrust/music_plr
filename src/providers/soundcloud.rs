@@ -24,6 +24,7 @@ use rsoundcloud::{
 use super::ytdlp;
 use crate::{
     data::library::LibraryKind,
+    net,
     providers::{ArtistHeader, CardData, ProviderId, SearchScope, SearchTab},
     types::Track,
 };
@@ -45,7 +46,7 @@ fn album_playlist_card(ap: &AlbumPlaylist, kind: LibraryKind) -> CardData {
 /// don't need `SoundCloud`'s (auth-gated) stream URLs.
 impl From<&SCTrack> for Track {
     fn from(t: &SCTrack) -> Self {
-        Track::from_provider_with_count(
+        let mut track = Track::from_provider_with_count(
             ProviderId::SoundCloud,
             t.track.id.to_string(),
             t.track.permalink_url.clone(),
@@ -59,7 +60,9 @@ impl From<&SCTrack> for Track {
             None,
             Some(t.user.id.to_string()),
             t.track.playback_count.unwrap_or(0).max(0) as u64,
-        )
+        );
+        track.set_provider_genres(ProviderId::SoundCloud, t.track.genre.iter().cloned());
+        track
     }
 }
 
@@ -82,7 +85,7 @@ impl From<&User> for CardData {
 /// playable `Track`, carrying the `permalink_url` for `yt-dlp` playback.
 impl From<&BasicTrack> for Track {
     fn from(t: &BasicTrack) -> Self {
-        Track::from_provider_with_count(
+        let mut track = Track::from_provider_with_count(
             ProviderId::SoundCloud,
             t.track.id.to_string(),
             t.track.permalink_url.clone(),
@@ -93,7 +96,9 @@ impl From<&BasicTrack> for Track {
             None,
             Some(t.user.id.to_string()),
             t.track.playback_count.unwrap_or(0).max(0) as u64,
-        )
+        );
+        track.set_provider_genres(ProviderId::SoundCloud, t.track.genre.iter().cloned());
+        track
     }
 }
 
@@ -148,9 +153,9 @@ fn trending_tracks(limit: usize) -> Result<Vec<Track>> {
     let url = format!(
         "https://api-v2.soundcloud.com/charts?kind=trending&genre=soundcloud:genres:all-music&client_id={client_id}&limit={limit}&offset=0"
     );
-    let body = super::http_agent()
+    let body = net::agent()
         .get(&url)
-        .header("User-Agent", "goosemusic/0.1")
+        .header("User-Agent", net::user_agent())
         .call()
         .context("SoundCloud charts request failed")?
         .body_mut()
@@ -207,7 +212,8 @@ fn chart_track(track: &serde_json::Value) -> Option<Track> {
         .get("playback_count")
         .and_then(serde_json::Value::as_u64)
         .unwrap_or(0);
-    Some(Track::from_provider_with_count(
+    let genre = track.get("genre").and_then(|g| g.as_str());
+    let mut track = Track::from_provider_with_count(
         ProviderId::SoundCloud,
         id.to_string(),
         permalink.to_string(),
@@ -218,7 +224,9 @@ fn chart_track(track: &serde_json::Value) -> Option<Track> {
         None,
         None,
         plays,
-    ))
+    );
+    track.set_provider_genres(ProviderId::SoundCloud, genre);
+    Some(track)
 }
 
 fn search_page(offset: usize) -> CollectionParams {

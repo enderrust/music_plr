@@ -169,7 +169,7 @@ fn header<'a>(
         player.strings,
     ))
     .chain(player.current_library_item(pane).map(|item| {
-        let saved = player.library.contains(item.kind, &item.id);
+        let saved = player.library.contains(item.kind, item.provider, &item.id);
         // The artist's public page, when the provider advertised one.
         let browser_url = item.web_url().map(str::to_string);
         let buttons = [toggle_bookmark_button(saved)
@@ -187,11 +187,10 @@ fn header<'a>(
     dir.row(
         [
             image,
-            Column::with_children(info)
+            dir.column(info)
                 .spacing(theme::SPACING_2XS)
                 .width(Length::Fill)
                 .height(Length::Fill)
-                .align_x(dir.align())
                 .into(),
             Column::with_children(actions)
                 .align_x(player.strings.direction.end_align())

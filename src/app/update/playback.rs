@@ -3,12 +3,12 @@ use std::path::PathBuf;
 use tracing::debug;
 
 use super::{
-    is_main_pane, MusicPlayer, Track, TrackPos, MANUAL_SEARCH_PANE_ID, QUEUE_PANE_ID,
-    RECENT_PANE_ID,
+    is_main_pane, Message, MusicPlayer, Task, Track, TrackPos, MANUAL_SEARCH_PANE_ID,
+    QUEUE_PANE_ID, RECENT_PANE_ID,
 };
 use crate::{
     app::{pane::PaneId, ViewKind},
-    data::{cache::StreamCache, JsonStore},
+    data::{cache::StreamCache, listening_history::PlayEndReason, JsonStore},
     load_state::LoadState,
     providers::ProviderId,
 };
@@ -114,9 +114,7 @@ impl MusicPlayer {
                 self.playlists.save();
             }
             TrackHome::Trashbin => {
-                if let Some(t) = self.trashbin.tracks.get_mut(index) {
-                    *t = track;
-                }
+                self.trashbin.replace_at(index, track);
                 self.trashbin.save();
             }
         }
@@ -132,6 +130,26 @@ impl MusicPlayer {
             .queue
             .set_queue(tracks, self.config.max_recently_played);
         self.skip_trashed_and_play_current();
+    }
+
+    /// Randomize the order of the tracks after the current one, keeping the
+    /// track that is playing in place. The queue is itself the playback order,
+    /// so there is no separate shuffled order to track or restore, and the
+    /// rows visibly move to show the new order. A list search open on the
+    /// queue is re-run because its matched indices moved.
+    pub fn shuffle_queue(&mut self) -> Task<Message> {
+        self.session
+            .queue
+            .shuffle_upcoming(crate::util::random_seed());
+        self.queue_selected_indices.clear();
+        self.save_session();
+        self.track_list_search
+            .as_ref()
+            .filter(|search| search.pane == QUEUE_PANE_ID)
+            .map(|search| search.query.clone())
+            .map_or_else(Task::none, |query| {
+                self.handle_track_list_search_input(query)
+            })
     }
 
     /// Advance past trashed tracks at the queue front without recording them
@@ -246,6 +264,7 @@ impl MusicPlayer {
     }
 
     pub fn play_track_internal(&mut self, track: &Track, preferred: ProviderId) {
+        self.begin_listen(track);
         self.track_loading = true;
         self.progress = 0.0;
         self.progress_at = std::time::Instant::now();
@@ -303,6 +322,7 @@ impl MusicPlayer {
                         // Truly nothing playable: explain why and drop the
                         // spinner — nothing downstream will clear it.
                         self.track_loading = false;
+                        self.finish_listen(PlayEndReason::Stopped);
                         if track.providers.keys().any(|p| p.uses_ytdlp()) {
                             self.notify(self.strings.deps_play_requires_yt_dlp);
                         } else {
@@ -462,6 +482,7 @@ impl MusicPlayer {
     }
 
     pub fn next_track(&mut self) {
+        self.finish_listen(PlayEndReason::Skipped);
         if let Some(old) = self.session.queue.current().cloned() {
             self.session
                 .queue
@@ -488,6 +509,7 @@ impl MusicPlayer {
     }
 
     pub fn previous_track(&mut self) {
+        self.finish_listen(PlayEndReason::Skipped);
         let Some(prev_pos) = self
             .session
             .queue
@@ -583,6 +605,30 @@ mod tests {
         let mut p = player();
         p.play_track_internal(&Track::default(), ProviderId::YouTube);
         assert!(!p.track_loading);
+    }
+
+    fn titled_tracks(count: usize) -> Vec<Track> {
+        (0..count)
+            .map(|i| Track {
+                title: format!("Track {i}"),
+                ..Track::default()
+            })
+            .collect()
+    }
+
+    #[test]
+    fn shuffling_the_queue_keeps_the_current_track_first_and_clears_selection() {
+        let mut p = player();
+        p.session.queue.tracks = titled_tracks(10);
+        p.queue_selected_indices = vec![3];
+
+        let _ = p.shuffle_queue();
+
+        assert_eq!(
+            p.session.queue.current().map(|t| t.title.as_str()),
+            Some("Track 0")
+        );
+        assert!(p.queue_selected_indices.is_empty());
     }
 
     #[test]

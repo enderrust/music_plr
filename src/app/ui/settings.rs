@@ -1,28 +1,30 @@
 use iced::{
     alignment,
-    widget::{checkbox, scrollable, text, text_input, Column, Container, Space},
+    widget::{checkbox, scrollable, text, text_input, Container, Space},
     Element, Length,
 };
 
 use super::{
+    primary_selection::selectable_input,
     shared_components::{
-        dep_install_status, scope_tab_row, section_label, text_button, text_input_row,
+        dep_status_text, scope_tab_row, section_label, text_button, text_input_row,
     },
     Message, MusicPlayer,
 };
 use crate::{
     app::{
         custom_provider::{ConnectionTest, CustomProviderField, CustomProviderForm},
-        dependency_dialog::dep_desc,
+        dependency_dialog::{dep_desc, DepOpState, DepStatus},
         ui::{
             shared_components::secure_text_input_row,
             styles::{fg_accent, fg_secondary},
         },
         update::SettingsChange,
+        ViewData,
     },
     data::custom_providers::{CustomProviderConnection, CustomProviderKind},
     deps::DepKind,
-    i18n::{Direction, Language},
+    i18n::{Direction, Language, Strings},
     load_state::LoadState,
     providers::{ProviderCaps, ProviderId},
     theme::{self, AppTheme},
@@ -37,9 +39,8 @@ fn picker<'a, S>(
 where
     S: text::IntoFragment<'static>,
 {
-    Column::with_children([text(label).into(), scope_tab_row(dir, items)])
+    dir.column([text(label).into(), scope_tab_row(dir, items)])
         .spacing(theme::SPACING_SM)
-        .align_x(dir.align())
         .into()
 }
 
@@ -92,14 +93,14 @@ fn lyrics_section(
     player: &MusicPlayer,
 ) -> impl IntoIterator<Item = Element<'_, Message, AppTheme>> {
     let dir = player.strings.direction;
-    let toggles = Column::with_children(
-        crate::lyrics::LyricsProvider::all()
-            .iter()
-            .copied()
-            .map(|provider| lyrics_provider_checkbox(player, provider)),
-    )
-    .spacing(theme::SPACING_SM)
-    .align_x(dir.align());
+    let toggles = dir
+        .column(
+            crate::lyrics::LyricsProvider::all()
+                .iter()
+                .copied()
+                .map(|provider| lyrics_provider_checkbox(player, provider)),
+        )
+        .spacing(theme::SPACING_SM);
     [default_lyrics_provider_picker(player), toggles.into()]
 }
 
@@ -158,14 +159,16 @@ fn translation_section(
         .into();
     let models_panel = match &player.translation_models {
         Some(LoadState::Ready(models)) if !models.is_empty() => {
-            let filter = text_input(
-                player.strings.find_in_list,
+            let filter = selectable_input(
                 &player.translation_models_filter,
-            )
-            .align_x(player.strings.direction.align())
-            .on_input(Message::TranslationModelsFilterChanged)
-            .padding(theme::SPACING_SM)
-            .into();
+                text_input(
+                    player.strings.find_in_list,
+                    &player.translation_models_filter,
+                )
+                .align_x(player.strings.direction.align())
+                .on_input(Message::TranslationModelsFilterChanged)
+                .padding(theme::SPACING_SM),
+            );
             let needle = crate::util::FuzzyQuery::new(&player.translation_models_filter);
             let mut visible = models.iter().filter(|name| needle.matches(name)).peekable();
             let list = if visible.peek().is_none() {
@@ -215,15 +218,11 @@ fn section<'a>(
     label: &'a str,
     children: impl IntoIterator<Item = Element<'a, Message, AppTheme>>,
 ) -> Element<'a, Message, AppTheme> {
-    Column::with_children([
+    dir.column([
         section_label(dir, label),
-        Column::with_children(children)
-            .spacing(theme::SPACING_SM)
-            .align_x(dir.align())
-            .into(),
+        dir.column(children).spacing(theme::SPACING_SM).into(),
     ])
     .spacing(theme::SPACING_MD)
-    .align_x(dir.align())
     .into()
 }
 
@@ -242,17 +241,18 @@ fn updates_section(
             text(tr.checking_for_updates).style(fg_secondary()).into()
         }
         crate::app::update::UpdateStatus::UpToDate => text(tr.up_to_date).style(fg_accent()).into(),
-        crate::app::update::UpdateStatus::Available { version, .. } => Column::with_children([
-            text((tr.update_available)(version))
-                .style(fg_accent())
-                .into(),
-            text_button(tr.update_now)
-                .on_press(Message::UpdateApp)
-                .into(),
-        ])
-        .spacing(theme::SPACING_SM)
-        .align_x(tr.direction.align())
-        .into(),
+        crate::app::update::UpdateStatus::Available { version, .. } => tr
+            .direction
+            .column([
+                text((tr.update_available)(version))
+                    .style(fg_accent())
+                    .into(),
+                text_button(tr.update_now)
+                    .on_press(Message::UpdateApp)
+                    .into(),
+            ])
+            .spacing(theme::SPACING_SM)
+            .into(),
         crate::app::update::UpdateStatus::Updating { progress } => {
             let (downloaded, total) = *progress;
             let pct = if total > 0 {
@@ -260,13 +260,13 @@ fn updates_section(
             } else {
                 0
             };
-            Column::with_children([
-                text(tr.updating).into(),
-                text((tr.percent)(pct)).style(fg_secondary()).into(),
-            ])
-            .spacing(theme::SPACING_SM)
-            .align_x(tr.direction.align())
-            .into()
+            tr.direction
+                .column([
+                    text(tr.updating).into(),
+                    text((tr.percent)(pct)).style(fg_secondary()).into(),
+                ])
+                .spacing(theme::SPACING_SM)
+                .into()
         }
         crate::app::update::UpdateStatus::UpdateApplied { version } => {
             text((tr.update_applied)(version)).style(fg_accent()).into()
@@ -311,7 +311,7 @@ fn theme_picker(player: &MusicPlayer) -> Element<'_, Message, AppTheme> {
         player.strings.theme_lbl,
         theme::ThemeKind::ALL.iter().map(|&kind| {
             (
-                kind.label(),
+                player.strings.theme_label(kind),
                 player.config.theme_kind == kind,
                 Message::SettingsChanged(SettingsChange::Theme(kind)),
             )
@@ -370,23 +370,22 @@ fn providers_section(
 ) -> impl IntoIterator<Item = Element<'_, Message, AppTheme>> {
     let tr = &player.strings;
     let dir = tr.direction;
-    let builtin = Column::with_children(
-        ProviderId::builtin_all()
-            .iter()
-            .copied()
-            .filter(|provider| *provider != ProviderId::Local)
-            .map(|provider| {
-                Column::with_children([
-                    provider_checkbox(player, provider, true),
-                    capability_summary(player, provider.capabilities()),
-                ])
-                .spacing(theme::SPACING_2XS)
-                .align_x(dir.align())
-                .into()
-            }),
-    )
-    .spacing(theme::SPACING_MD)
-    .align_x(dir.align());
+    let builtin = dir
+        .column(
+            ProviderId::builtin_all()
+                .iter()
+                .copied()
+                .filter(|provider| *provider != ProviderId::Local)
+                .map(|provider| {
+                    dir.column([
+                        provider_checkbox(player, provider, true),
+                        capability_summary(player, provider.capabilities()),
+                    ])
+                    .spacing(theme::SPACING_2XS)
+                    .into()
+                }),
+        )
+        .spacing(theme::SPACING_MD);
 
     [
         default_provider_picker(player),
@@ -406,16 +405,19 @@ fn custom_providers_section(player: &MusicPlayer) -> Element<'_, Message, AppThe
         .then(|| text(tr.custom_provider_none).style(fg_secondary()).into())
         .into_iter()
         .chain(player.custom_providers.providers.iter().map(|provider| {
-            let location = provider.location().to_string();
-            let info = Column::with_children([
-                text(&provider.name).style(fg_accent()).into(),
-                text(format!("{} · {location}", provider.kind().label()))
+            let info = dir
+                .column([
+                    text(&provider.name).style(fg_accent()).into(),
+                    text(format!(
+                        "{} · {}",
+                        provider.kind().label(),
+                        provider.location()
+                    ))
                     .style(fg_secondary())
                     .into(),
-            ])
-            .spacing(theme::SPACING_2XS)
-            .width(Length::Fill)
-            .align_x(dir.align());
+                ])
+                .spacing(theme::SPACING_2XS)
+                .width(Length::Fill);
             let actions = dir
                 .row(
                     [
@@ -454,10 +456,7 @@ fn custom_providers_section(player: &MusicPlayer) -> Element<'_, Message, AppThe
             |form| custom_provider_form(player, form),
         )]);
 
-    Column::with_children(children)
-        .spacing(theme::SPACING_MD)
-        .align_x(dir.align())
-        .into()
+    dir.column(children).spacing(theme::SPACING_MD).into()
 }
 
 fn custom_provider_form<'a>(
@@ -518,10 +517,7 @@ fn custom_provider_form<'a>(
     .chain([actions.into()])
     .chain(status);
 
-    Column::with_children(children)
-        .spacing(theme::SPACING_SM)
-        .align_x(dir.align())
-        .into()
+    dir.column(children).spacing(theme::SPACING_SM).into()
 }
 
 fn custom_provider_kind_picker<'a>(
@@ -641,6 +637,8 @@ fn custom_provider_fields<'a>(
 #[allow(clippy::too_many_lines)]
 pub(super) fn view_settings(player: &MusicPlayer) -> Element<'_, Message, AppTheme> {
     let cfg = &player.config;
+    let tr = player.strings;
+    let dir = tr.direction;
 
     let footer = Container::new(
         text(crate::APP_NAME)
@@ -651,14 +649,14 @@ pub(super) fn view_settings(player: &MusicPlayer) -> Element<'_, Message, AppThe
     .align_x(alignment::Horizontal::Center);
 
     let normalize = checkbox(cfg.volume_normalization)
-        .label(player.strings.normalize_volume_lbl)
+        .label(tr.normalize_volume_lbl)
         .on_toggle(|b| Message::SettingsChanged(SettingsChange::VolumeNormalization(b)))
         .spacing(theme::SPACING_MD)
         .into();
 
     let download_dir = text_input_row(
-        player.strings.direction,
-        player.strings.download_dir_lbl,
+        tr.direction,
+        tr.download_dir_lbl,
         &cfg.download_dir,
         "",
         |s| Message::SettingsChanged(SettingsChange::DownloadDir(s)),
@@ -666,164 +664,195 @@ pub(super) fn view_settings(player: &MusicPlayer) -> Element<'_, Message, AppThe
 
     let cache_size = {
         let row = text_input_row(
-            player.strings.direction,
-            player.strings.cache_size_lbl,
+            tr.direction,
+            tr.cache_size_lbl,
             &format!("{}", cfg.cache_max_size_mb),
             "1024",
             |s| Message::SettingsChanged(SettingsChange::CacheMaxSize(s)),
         );
-        let used = text((player.strings.cache_used)(&crate::util::format_bytes(
+        let used = text((tr.cache_used)(&crate::util::format_bytes(
             player.stream_cache.used_bytes(),
         )))
         .style(fg_secondary());
-        Column::with_children([row, used.into()])
+        dir.column([row, used.into()])
             .spacing(theme::SPACING_XS)
-            .align_x(player.strings.direction.align())
             .into()
     };
 
     let hist_visible = text_input_row(
-        player.strings.direction,
-        player.strings.hist_rows_lbl,
+        tr.direction,
+        tr.hist_rows_lbl,
         &format!("{}", cfg.max_search_history_visible),
         "10",
         |s| Message::SettingsChanged(SettingsChange::MaxHistoryVisible(s)),
     );
 
     let hist_stored = text_input_row(
-        player.strings.direction,
-        player.strings.hist_entries_lbl,
+        tr.direction,
+        tr.hist_entries_lbl,
         &format!("{}", cfg.max_search_history_stored),
         "100",
         |s| Message::SettingsChanged(SettingsChange::MaxHistoryStored(s)),
     );
 
     let recent = text_input_row(
-        player.strings.direction,
-        player.strings.recent_kept_lbl,
+        tr.direction,
+        tr.recent_kept_lbl,
         &format!("{}", cfg.max_recently_played),
         "50",
         |s| Message::SettingsChanged(SettingsChange::MaxRecentlyPlayed(s)),
     );
 
-    let content = Column::with_children([
-        footer.into(),
-        section(
-            player.strings.direction,
-            player.strings.sec_playback,
-            [normalize, cookie_browser_picker(player)],
-        ),
-        section(
-            player.strings.direction,
-            player.strings.providers,
-            providers_section(player),
-        ),
-        section(
-            player.strings.direction,
-            player.strings.sec_lyrics,
-            lyrics_section(player),
-        ),
-        section(
-            player.strings.direction,
-            player.strings.sec_updates,
-            updates_section(player),
-        ),
-        section(
-            player.strings.direction,
-            player.strings.sec_storage,
-            [download_dir, cache_size],
-        ),
-        section(
-            player.strings.direction,
-            player.strings.sec_history,
-            [hist_visible, hist_stored, recent],
-        ),
-        section(
-            player.strings.direction,
-            player.strings.sec_translation,
-            translation_section(player),
-        ),
-        section(
-            player.strings.direction,
-            player.strings.language_lbl,
-            [language_picker(player)],
-        ),
-        section(
-            player.strings.direction,
-            player.strings.sec_appearance,
-            [theme_picker(player)],
-        ),
-        section(
-            player.strings.direction,
-            player.strings.sec_dependencies,
-            DepKind::all()
-                .iter()
-                .map(|&kind| dep_settings_row(player, kind)),
-        ),
-        text_button(player.strings.reset_defaults)
-            .on_press(Message::SettingsResetDefaults)
-            .into(),
-    ])
-    .spacing(theme::SPACING_XL)
-    .align_x(player.strings.direction.align());
+    let stats_toggle = checkbox(cfg.collect_stats)
+        .label(tr.stats_collect_lbl)
+        .on_toggle(|b| Message::SettingsChanged(SettingsChange::CollectStats(b)))
+        .spacing(theme::SPACING_MD)
+        .into();
+
+    let check_deps_on_startup = checkbox(player.config.check_dep_updates_on_startup)
+        .label(tr.check_dep_updates_on_startup_lbl)
+        .on_toggle(|b| Message::SettingsChanged(SettingsChange::CheckDepUpdatesOnStartup(b)))
+        .spacing(theme::SPACING_MD)
+        .into();
+
+    let content = dir
+        .column([
+            footer.into(),
+            section(
+                tr.direction,
+                tr.sec_playback,
+                [normalize, cookie_browser_picker(player)],
+            ),
+            section(tr.direction, tr.providers, providers_section(player)),
+            section(tr.direction, tr.sec_lyrics, lyrics_section(player)),
+            section(tr.direction, tr.sec_updates, updates_section(player)),
+            section(tr.direction, tr.sec_storage, [download_dir, cache_size]),
+            section(
+                tr.direction,
+                tr.sec_history,
+                [hist_visible, hist_stored, recent],
+            ),
+            section(
+                tr.direction,
+                tr.sec_translation,
+                translation_section(player),
+            ),
+            section(tr.direction, tr.language_lbl, [language_picker(player)]),
+            section(tr.direction, tr.sec_appearance, [theme_picker(player)]),
+            section(
+                tr.direction,
+                tr.stats,
+                [
+                    stats_toggle,
+                    text(tr.stats_collect_desc)
+                        .size(theme::TEXT_SIZE_SM)
+                        .style(fg_secondary())
+                        .into(),
+                    text_button(tr.stats_open)
+                        .on_press(Message::NavigateTo(
+                            player.session.focused,
+                            ViewData::new_stats(),
+                        ))
+                        .into(),
+                ],
+            ),
+            section(
+                tr.direction,
+                tr.sec_dependencies,
+                std::iter::once(check_deps_on_startup).chain(
+                    DepKind::all()
+                        .iter()
+                        .map(|&kind| dep_settings_row(player, kind)),
+                ),
+            ),
+            text_button(tr.reset_defaults)
+                .on_press(Message::SettingsResetDefaults)
+                .into(),
+        ])
+        .spacing(theme::SPACING_XL);
 
     scrollable(Container::new(content).padding([theme::SPACING_MD, theme::SPACING_XL]))
         .id(iced::widget::Id::new("settings_scroll"))
         .into()
 }
 
-/// A row in the Settings Dependencies section: name, description, live status,
-/// and Install/Delete buttons. Even deps already present on the system can be
-/// (re)installed as a managed copy, with a "Found on system" note.
+/// A row in the Settings Dependencies section: name, description, version,
+/// live status, and Update/Install/Delete buttons. Even deps already present on
+/// the system can be (re)installed as a managed copy, with a "Found on system"
+/// note.
 fn dep_settings_row(player: &MusicPlayer, kind: DepKind) -> Element<'_, Message, AppTheme> {
-    let tr = &player.strings;
-    let op = player.dep_ops.get(&kind);
-    let installing = op.is_some_and(|o| o.installing);
-    let deleting = op.is_some_and(|o| o.deleting);
+    let tr = player.strings;
+    let op = player
+        .dep_ops
+        .get(&kind)
+        .unwrap_or(&crate::app::dependency_dialog::IDLE);
+    let available = crate::deps::is_available(kind);
+    let update = op.update_available.as_deref();
+    let idle = !op.status.is_busy();
 
-    let status: Element<'_, Message, AppTheme> = if let Some(el) = dep_install_status(op, tr) {
-        el
-    } else if deleting {
-        text(tr.deps_deleting).style(fg_secondary()).into()
-    } else if let Some(res) = op.and_then(|o| o.delete_result.as_ref()) {
-        match res {
-            Ok(()) => text(tr.deps_deleted).style(fg_accent()).into(),
-            Err(e) => text((tr.deps_delete_failed_detail)(e.as_str()))
-                .style(fg_secondary())
-                .into(),
-        }
-    } else if crate::deps::installed_via_app(kind) {
+    let status = dep_settings_status(op, tr, available, update);
+
+    let update_button = update.map(|_| {
+        text_button(tr.deps_update).on_press_maybe(idle.then_some(Message::DepSettingsUpdate(kind)))
+    });
+    let manage = kind.auto_installable().then_some(if op.managed {
+        text_button(tr.deps_delete).on_press_maybe(idle.then_some(Message::DepSettingsDelete(kind)))
+    } else {
+        text_button(tr.deps_install)
+            .on_press_maybe(idle.then_some(Message::DepSettingsInstall(kind)))
+    });
+
+    let buttons = (update.is_some() || manage.is_some()).then(|| {
+        tr.direction
+            .row(update_button.into_iter().chain(manage).map(Into::into))
+            .spacing(theme::SPACING_SM)
+            .into()
+    });
+
+    tr.direction
+        .column(
+            [
+                text(kind.name()).style(fg_accent()).into(),
+                text(dep_desc(tr, kind)).style(fg_secondary()).into(),
+            ]
+            .into_iter()
+            .chain(op.version.as_deref().map(|version| {
+                text((tr.deps_version)(version))
+                    .style(fg_secondary())
+                    .into()
+            }))
+            .chain(buttons)
+            .chain([status]),
+        )
+        .spacing(theme::SPACING_XS)
+        .into()
+}
+
+/// Status line for a dependency row: the live operation first (a successful
+/// install falls through to the base state), then a discovered update, then the
+/// persistent install state.
+fn dep_settings_status(
+    op: &DepOpState,
+    tr: &Strings,
+    available: bool,
+    update: Option<&str>,
+) -> Element<'static, Message, AppTheme> {
+    let live = match &op.status {
+        DepStatus::Idle | DepStatus::Installed => None,
+        status => dep_status_text(status, tr),
+    };
+    if let Some(element) = live {
+        return element;
+    }
+    if let Some(tag) = update {
+        text((tr.deps_update_available)(tag))
+            .style(fg_accent())
+            .into()
+    } else if op.managed {
         text(tr.deps_managed_by_app).style(fg_accent()).into()
-    } else if crate::deps::is_available(kind) {
+    } else if available {
         text(tr.deps_found_on_system).style(fg_accent()).into()
     } else {
         text(tr.deps_not_installed).style(fg_secondary()).into()
-    };
-
-    let app_managed = crate::deps::installed_via_app(kind);
-    let install_delete_btn: Element<'_, Message, AppTheme> = if app_managed {
-        text_button(tr.deps_delete)
-            .on_press_maybe((!(installing || deleting)).then_some(Message::DepSettingsDelete(kind)))
-            .into()
-    } else if kind.auto_installable() {
-        text_button(tr.deps_install)
-            .on_press_maybe(if installing || deleting {
-                None
-            } else {
-                Some(Message::DepSettingsInstall(kind))
-            })
-            .into()
-    } else {
-        Space::new().into()
-    };
-
-    Column::with_children([
-        text(kind.name()).style(fg_accent()).into(),
-        text(dep_desc(tr, kind)).style(fg_secondary()).into(),
-        install_delete_btn,
-        status,
-    ])
-    .spacing(theme::SPACING_XS)
-    .align_x(tr.direction.align())
-    .into()
+    }
 }

@@ -10,6 +10,62 @@ auto-generated compare link below it.
 
 ## [Unreleased]
 
+## [1.8.1] - 2026-12-12
+
+### Removed
+
+- Palette query history: ArrowUp no longer recalls the previous query.
+
+## [1.8.0] - 2026-12-11
+
+### Added
+
+- Statistics (off by default): listening time, plays, top tracks/albums/artists/genres, activity charts by selected period of time.
+
+## [1.7.4] - 2026-12-07
+
+### Added
+
+- Text selected in inputs, text editors and lyric rows is published to the system primary selection, so other apps can read it. Selection lyric lines is also recognized as text selection.
+
+## [1.7.3] - 2026-12-06
+
+### Added
+
+- Swedish translation.
+- Command palette: `=` mode for setting any value, mode markers and `Tab` cycling, fuzzy ranking, recent commands, and saved query history.
+- Like/unlike in the track context menu.
+- Seven more palette commands: shuffle queue, reveal now playing, create playlist, refresh Home and server playlists, next provider and next scope.
+
+### Changed
+
+- Theme names in Settings are localized; palette theme values stay `dark` / `light` in every language.
+
+## [1.7.2] - 2026-12-06
+
+### Fixed
+
+- Crash when focusing or navigating the queue with only one track.
+- Editing a trashed track could drop it from the trash bin's internal index, making it playable again.
+- Cached audio size and cache-limit accounting when a cached file changes or is truncated.
+- Results could land in the wrong pane after splitting a pane.
+- Saving a card as a playlist could fill an unrelated playlist if playlists changed while it was loading.
+- "Load More" could append results for text typed but not submitted in the search bar.
+- Search in Recently Played missed entries after the list wrapped around.
+- Saving a card from a different provider with the same id could unsave the existing library entry instead.
+
+## [1.7.1] - 2026-11-29
+
+### Added
+
+- Shuffle button in the Up Next queue header that randomly reorders the queue.
+- "Check for dependency updates on startup" checkbox in Settings.
+
+### Changed
+
+- Number of tracks is displayed in local playlist header instead of "Local files", which might've been misleading - tracks are not stored locally.
+- App-managed `yt-dlp` installs the latest version by default rather than a specific one.
+
 ## [1.7.0] - 2026-11-23
 
 ### Added
@@ -262,7 +318,13 @@ Plain lyrics are now displayed correctly when synced lyrics are not available.
 - Clearing non-main list selection on navigation.
 - Selection ordering; Ctrl+C / Ctrl+V now respect the hovered list.
 
-[Unreleased]: https://github.com/GooseOb/music_plr/compare/v1.7.0...HEAD
+[Unreleased]: https://github.com/GooseOb/music_plr/compare/v1.8.1...HEAD
+[1.8.1]: https://github.com/GooseOb/music_plr/compare/v1.8.0...v1.8.1
+[1.8.0]: https://github.com/GooseOb/music_plr/compare/v1.7.4...v1.8.0
+[1.7.4]: https://github.com/GooseOb/music_plr/compare/v1.7.3...v1.7.4
+[1.7.3]: https://github.com/GooseOb/music_plr/compare/v1.7.2...v1.7.3
+[1.7.2]: https://github.com/GooseOb/music_plr/compare/v1.7.1...v1.7.2
+[1.7.1]: https://github.com/GooseOb/music_plr/compare/v1.7.0...v1.7.1
 [1.7.0]: https://github.com/GooseOb/music_plr/compare/v1.6.1...v1.7.0
 [1.6.1]: https://github.com/GooseOb/music_plr/compare/v1.6.0...v1.6.1
 [1.6.0]: https://github.com/GooseOb/music_plr/compare/v1.5.6...v1.6.0

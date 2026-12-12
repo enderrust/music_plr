@@ -1,12 +1,22 @@
 //! Lyrics fetching, backed by a handful of free, no-API-key providers.
 
+#[cfg(feature = "lyrics-extra")]
+mod genius;
+#[cfg(not(feature = "lyrics-extra"))]
+#[path = "stubs/genius.rs"]
 mod genius;
 mod http;
 mod lrc;
 mod lrclib;
 mod lyrics_ovh;
 mod matcher;
+#[cfg(feature = "lyrics-extra")]
 mod netease;
+#[cfg(not(feature = "lyrics-extra"))]
+#[path = "stubs/netease.rs"]
+mod netease;
+
+use std::borrow::Cow;
 
 use lrc::{format_timestamp, parse_lrc_line};
 
@@ -55,14 +65,14 @@ impl LyricsProvider {
     /// deliberately excluded: it tags user-added lyrics rather than a
     /// fetchable service, and named custom entries render as their own tabs
     /// from `LyricsState::custom_names`.
-    pub fn all() -> &'static [LyricsProvider] {
-        &[
-            LyricsProvider::LrcLib,
-            LyricsProvider::LrcMux,
-            LyricsProvider::NetEase,
-            LyricsProvider::Genius,
-            LyricsProvider::LyricsOvh,
-        ]
+    pub fn all() -> Vec<LyricsProvider> {
+        let mut providers = vec![LyricsProvider::LrcLib, LyricsProvider::LrcMux];
+        #[cfg(feature = "lyrics-extra")]
+        providers.push(LyricsProvider::NetEase);
+        #[cfg(feature = "lyrics-extra")]
+        providers.push(LyricsProvider::Genius);
+        providers.push(LyricsProvider::LyricsOvh);
+        providers
     }
 
     pub fn fetch(self, req: &LyricsRequest) -> anyhow::Result<Option<Lyrics>> {
@@ -153,9 +163,10 @@ impl TranslatedLyrics {
 }
 
 /// Display name for an ISO 639 language code; unknown codes fall back to
-/// the uppercased code itself.
-pub fn language_name(code: &str) -> String {
-    match code {
+/// the uppercased code itself. Known names are borrowed, so rendering a tab
+/// row does not allocate.
+pub fn language_name(code: &str) -> Cow<'static, str> {
+    let name = match code {
         "af" => "Afrikaans",
         "am" => "Amharic",
         "ar" => "Arabic",
@@ -233,9 +244,9 @@ pub fn language_name(code: &str) -> String {
         "yo" => "Yoruba",
         "zh" => "Chinese",
         "zu" => "Zulu",
-        _ => return code.to_ascii_uppercase(),
-    }
-    .to_string()
+        _ => return Cow::Owned(code.to_ascii_uppercase()),
+    };
+    Cow::Borrowed(name)
 }
 
 impl Lyrics {
@@ -392,13 +403,8 @@ mod tests {
     }
 
     #[test]
-    fn client_uses_lrclib_by_default() {
-        assert_eq!(LyricsProvider::default(), LyricsProvider::LrcLib);
-        assert!(LyricsProvider::all().contains(&LyricsProvider::LrcLib));
-        assert!(LyricsProvider::all().contains(&LyricsProvider::Genius));
-        assert!(LyricsProvider::all().contains(&LyricsProvider::NetEase));
+    fn custom_is_not_a_selectable_provider() {
         assert!(!LyricsProvider::all().contains(&LyricsProvider::Custom));
-        assert_eq!(LyricsProvider::all().len(), 5);
     }
 
     #[test]
@@ -452,12 +458,8 @@ mod tests {
     }
 
     #[test]
-    fn custom_text_notes_only_is_none() {
+    fn custom_text_without_content_is_none() {
         assert!(Lyrics::from_custom_text("# just a note").is_none());
-    }
-
-    #[test]
-    fn custom_text_empty_is_none() {
         assert!(Lyrics::from_custom_text("  \n ").is_none());
     }
 

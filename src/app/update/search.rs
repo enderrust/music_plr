@@ -208,6 +208,8 @@ impl MusicPlayer {
             return;
         }
         let scope = SearchScope::from(&search.tab);
+        let query = search.query.clone();
+        let provider = search.provider;
 
         // Append targets the slot that issued the original search. The id was
         // zeroed when the initial results landed, so mint a fresh one.
@@ -216,9 +218,7 @@ impl MusicPlayer {
             s.append_in_flight = true;
         }
 
-        let query = self.pane(pane).search_query.clone();
         let offset = count;
-        let provider = self.pane(pane).search_provider;
         let tx = self.result_tx.clone();
 
         thread::spawn(move || {
@@ -273,10 +273,9 @@ impl MusicPlayer {
     }
 
     /// A search input was clicked (reported by the input's own wrapper, so no
-    /// cursor hit-testing is needed). Mirrors the old release hit-test: focus
-    /// the pane, close other histories, open this one. Sets
-    /// `suppress_history_close` so the press-less release from the same click
-    /// doesn't dismiss what was just opened.
+    /// cursor hit-testing is needed). Focuses the pane, closes other histories,
+    /// and opens this one. Sets `suppress_history_close` so the press-less
+    /// release from the same click does not dismiss what was just opened.
     pub fn handle_search_input_clicked(&mut self, pane: PaneId) -> Task<Message> {
         self.session.focused = pane;
         self.drag.stop();
@@ -437,8 +436,8 @@ impl MusicPlayer {
     }
 
     pub fn toggle_library_save(&mut self, item: Card) -> bool {
-        if self.library.contains(item.kind, &item.id) {
-            self.library.remove(item.kind, &item.id);
+        if self.library.contains(item.kind, item.provider, &item.id) {
+            self.library.remove(item.kind, item.provider, &item.id);
             false
         } else {
             self.library.add(item);
@@ -483,6 +482,30 @@ mod tests {
         )
     }
 
+    #[test]
+    fn saving_a_card_from_a_second_provider_keeps_the_first_save() {
+        let mut p = player();
+        p.library = crate::data::library::LibraryStore::default();
+        let card = |provider: ProviderId| {
+            Card::new(crate::data::library::LibraryItem {
+                kind: LibraryKind::Album,
+                id: "123".into(),
+                title: "Album".into(),
+                thumbnail: String::new(),
+                provider,
+                url: String::new(),
+            })
+        };
+
+        assert!(p.toggle_library_save(card(ProviderId::YouTube)));
+        assert!(p.toggle_library_save(card(ProviderId::SoundCloud)));
+        assert_eq!(p.library.items.len(), 2);
+
+        assert!(!p.toggle_library_save(card(ProviderId::SoundCloud)));
+        assert_eq!(p.library.items.len(), 1);
+        assert_eq!(p.library.items[0].provider, ProviderId::YouTube);
+    }
+
     /// A full page of card results leaves "Load More" available, and the next
     /// page extends the same tab in place (then a short page ends it).
     #[test]
@@ -524,6 +547,7 @@ mod tests {
     }
 
     #[test]
+    #[cfg(feature = "provider-soundcloud")]
     fn provider_cycle_wraps_and_clamps_scope() {
         let mut p = player();
         let pane = p.session.focused;
