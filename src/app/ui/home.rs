@@ -17,7 +17,7 @@ use iced::{
 use super::{
     shared_components::{
         art_card, card_rail, click_card, play_pause_button, section_label, subtitle_artists,
-        thumbnail, CARD_IMAGE_SIZE,
+        thumbnail,
     },
     styles::{bg_secondary, icon_style_fg_secondary},
     theme, Message, MusicPlayer,
@@ -37,7 +37,6 @@ use crate::{
     theme::AppTheme,
 };
 
-const CONTINUE_IMAGE_SIZE: f32 = 56.0;
 const QUICK_PICK_ROWS: usize = 8;
 
 pub(super) fn view_home(player: &MusicPlayer, pane: PaneId) -> Element<'_, Message, AppTheme> {
@@ -68,7 +67,7 @@ pub(super) fn view_home(player: &MusicPlayer, pane: PaneId) -> Element<'_, Messa
     let quick_list = quick_tracks.map(|tracks| {
         let rows = tracks.len().min(QUICK_PICK_ROWS);
         Container::new(super::track_list::view_track_list(tracks, player, pane, 0))
-            .height(Length::Fixed(theme::ROW_HEIGHT * rows as f32))
+            .height(Length::Fixed(theme::row_height() * rows as f32))
             .into()
     });
     let loading =
@@ -105,9 +104,9 @@ pub(super) fn view_home(player: &MusicPlayer, pane: PaneId) -> Element<'_, Messa
     super::card_scrollable(
         pane,
         iced::widget::Column::with_children(children)
-            .spacing(theme::SPACING_SM)
+            .spacing(theme::spacing_sm())
             .padding(iced::Padding {
-                bottom: theme::SPACING_LG,
+                bottom: theme::spacing_lg(),
                 ..Default::default()
             }),
     )
@@ -119,21 +118,21 @@ pub(super) fn view_home(player: &MusicPlayer, pane: PaneId) -> Element<'_, Messa
 fn header(player: &MusicPlayer, pane: PaneId) -> Element<'_, Message, AppTheme> {
     let dir = player.strings.direction;
     let refresh = Button::new(
-        icons::icon(icons::REFRESH_ICON, theme::ICON_SIZE_MD).style(icon_style_fg_secondary()),
+        icons::icon(icons::REFRESH_ICON, theme::icon_size_md()).style(icon_style_fg_secondary()),
     )
-    .padding(theme::SPACING_2XS)
+    .padding(theme::spacing_2xs())
     .on_press(Message::HomeRefresh(pane));
 
     dir.row(
         [
-            text(player.strings.home).size(theme::TEXT_SIZE_XL).into(),
+            text(player.strings.home).size(theme::text_size_xl()).into(),
             Space::new().width(Length::Fill).into(),
             refresh.into(),
         ]
         .into_iter(),
     )
     .align_y(alignment::Vertical::Center)
-    .padding([theme::SPACING_MD, theme::SPACING_XL])
+    .padding([theme::spacing_md(), theme::spacing_xl()])
     .into()
 }
 
@@ -141,14 +140,14 @@ fn continue_strip(player: &MusicPlayer) -> Option<Element<'_, Message, AppTheme>
     let track = player.session.queue.current()?;
     let dir = player.strings.direction;
     let image = thumbnail(
-        CONTINUE_IMAGE_SIZE,
+        crate::theme::playbar_thumbnail_size(),
         player.thumbnail_index.get(track.source, track.primary_id()),
     );
     let info = iced::widget::Column::with_children(
-        std::iter::once(text(track.title.clone()).size(theme::TEXT_SIZE_MD).into())
+        std::iter::once(text(track.title.clone()).size(theme::text_size_md()).into())
             .chain(subtitle_artists(player.session.focused, track, dir)),
     )
-    .spacing(theme::SPACING_XXS)
+    .spacing(theme::spacing_xxs())
     .width(Length::Fill);
 
     Some(
@@ -163,10 +162,10 @@ fn continue_strip(player: &MusicPlayer) -> Option<Element<'_, Message, AppTheme>
                 ]
                 .into_iter(),
             )
-            .spacing(theme::SPACING_MD)
+            .spacing(theme::spacing_md())
             .align_y(alignment::Vertical::Center),
         )
-        .padding(theme::SPACING_MD)
+        .padding(theme::spacing_md())
         .width(Length::Fill)
         .style(bg_secondary())
         .into(),
@@ -179,7 +178,7 @@ fn provider_header(player: &MusicPlayer, provider: ProviderId) -> Element<'_, Me
         player.strings.provider(provider),
     ))
     .width(Length::Fill)
-    .padding([theme::SPACING_MD, theme::SPACING_XL])
+    .padding([theme::spacing_md(), theme::spacing_xl()])
     .into()
 }
 
@@ -190,12 +189,12 @@ fn section_title<'a>(
     Container::new(
         dir.row(
             [text(label)
-                .size(theme::TEXT_SIZE_LG)
+                .size(theme::text_size_lg())
                 .width(Length::Fill)
                 .into()]
             .into_iter(),
         )
-        .padding([theme::SPACING_SM, theme::SPACING_XL]),
+        .padding([theme::spacing_sm(), theme::spacing_xl()]),
     )
     .width(Length::Fill)
     .into()
@@ -221,7 +220,7 @@ fn track_tile<'a>(
     message: Message,
 ) -> Element<'a, Message, AppTheme> {
     let image = thumbnail(
-        CARD_IMAGE_SIZE,
+        crate::theme::card_image_size(),
         player.thumbnail_index.get(track.source, track.primary_id()),
     );
     click_card(image, &track.title, &track.artist_text(), message)
@@ -271,7 +270,7 @@ fn playlists_rail(player: &MusicPlayer, pane: PaneId) -> Option<Element<'_, Mess
                 .tracks
                 .first()
                 .and_then(|track| player.thumbnail_index.get(track.source, track.primary_id()));
-            let image = thumbnail(CARD_IMAGE_SIZE, cover);
+            let image = thumbnail(crate::theme::card_image_size(), cover);
             click_card(
                 image,
                 &playlist.name,

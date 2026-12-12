@@ -62,7 +62,8 @@ fn main() {
         .init();
     tracing::info!("Starting {} (log: {:?})", APP_NAME, log_path);
 
-    iced::application(
+    let rice_theme = theme::rice::RiceTheme::load();
+    let mut application = iced::application(
         app::MusicPlayer::new,
         app::MusicPlayer::update,
         app::MusicPlayer::view,
@@ -70,10 +71,24 @@ fn main() {
     .subscription(app::MusicPlayer::subscription)
     .theme(|state: &app::MusicPlayer| state.app_theme.clone())
     .settings(iced::Settings {
-        default_text_size: iced::Pixels(theme::TEXT_SIZE_MD as f32),
+        default_text_size: iced::Pixels(theme::text_size_md() as f32),
         ..Default::default()
     })
-    .title(APP_NAME)
-    .run()
-    .unwrap();
+    .title(APP_NAME);
+    if rice_theme.transparent_window {
+        application = application.transparent(true);
+    }
+    if let (Some(family), Some(file)) = (&rice_theme.font_family, &rice_theme.font_file) {
+        match std::fs::read(theme::rice::expand_path(file)) {
+            Ok(bytes) => {
+                let family: &'static str = Box::leak(family.clone().into_boxed_str());
+                application = application.font(bytes).default_font(iced::Font {
+                    family: iced::font::Family::Name(family),
+                    ..Default::default()
+                });
+            }
+            Err(error) => tracing::warn!("ignoring rice font_file {file}: {error}"),
+        }
+    }
+    application.run().unwrap();
 }

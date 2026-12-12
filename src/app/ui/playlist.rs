@@ -35,7 +35,7 @@ pub(super) fn view_playlist<'a>(
     let add_local = Button::new(
         dir.row(
             [
-                icons::icon(icons::FOLDER_ICON, theme::ICON_SIZE_MD)
+                icons::icon(icons::FOLDER_ICON, theme::icon_size_md())
                     .style(icon_style_fg())
                     .into(),
                 text(tr.add_local)
@@ -44,10 +44,10 @@ pub(super) fn view_playlist<'a>(
             ]
             .into_iter(),
         )
-        .spacing(theme::SPACING_SM)
+        .spacing(theme::spacing_sm())
         .align_y(alignment::Vertical::Center),
     )
-    .padding([theme::SPACING_XS, theme::SPACING_SM])
+    .padding([theme::spacing_xs(), theme::spacing_sm()])
     .on_press(Message::AddLocalMusic);
 
     // The cover is the first four tracks' thumbnails — a track's own
@@ -104,16 +104,16 @@ pub(super) fn view_downloads(player: &MusicPlayer, pane: PaneId) -> Element<'_, 
     let header = dir
         .row(
             [
-                icons::icon(icons::DOWNLOAD_ICON, theme::ICON_SIZE_MD)
+                icons::icon(icons::DOWNLOAD_ICON, theme::icon_size_md())
                     .style(icon_style_fg_muted())
                     .into(),
                 text(tr.downloaded_tracks).style(fg_secondary()).into(),
             ]
             .into_iter(),
         )
-        .spacing(theme::SPACING_SM)
+        .spacing(theme::spacing_sm())
         .align_y(alignment::Vertical::Center)
-        .padding([theme::SPACING_SM, theme::SPACING_XL]);
+        .padding([theme::spacing_sm(), theme::spacing_xl()]);
 
     let track_list = match &player.view_data_in(pane).content {
         LoadState::Ready(tracks) if !tracks.is_empty() => {

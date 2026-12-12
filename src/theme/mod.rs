@@ -7,6 +7,7 @@ use serde::{Deserialize, Serialize};
 
 mod catalog;
 pub mod layout;
+pub mod rice;
 
 pub use layout::*;
 
@@ -36,10 +37,12 @@ impl ThemeKind {
     }
 
     pub fn palette(self) -> Palette {
-        match self {
+        let mut palette = match self {
             ThemeKind::Dark => Palette::dark(),
             ThemeKind::Light => Palette::light(),
-        }
+        };
+        rice::refresh().apply_palette(&mut palette);
+        palette
     }
 }
 
@@ -149,10 +152,24 @@ impl From<ThemeKind> for Palette {
 pub struct AppTheme {
     pub inner: Theme,
     pub palette: Palette,
+    pub bg_image: Option<iced::widget::image::Handle>,
+    pub bg_image_opacity: f32,
+    pub bg_image_fit: iced::ContentFit,
 }
 
 impl AppTheme {
     pub fn new(palette: &Palette) -> Self {
+        let rice_theme = rice::refresh();
+        let bg_image = rice_theme
+            .bg_image
+            .as_ref()
+            .map(|path| iced::widget::image::Handle::from_path(rice::expand_path(path)));
+        let bg_image_fit = match rice_theme.bg_image_fit.as_deref() {
+            Some("contain") => iced::ContentFit::Contain,
+            Some("crop") => iced::ContentFit::Cover,
+            Some("stretch") => iced::ContentFit::Fill,
+            _ => iced::ContentFit::Cover,
+        };
         Self {
             inner: Theme::custom_with_fn(
                 "goosemusic",
@@ -176,6 +193,9 @@ impl AppTheme {
                 },
             ),
             palette: *palette,
+            bg_image,
+            bg_image_opacity: rice_theme.bg_image_opacity(),
+            bg_image_fit,
         }
     }
 }

@@ -18,9 +18,9 @@ use crate::{icons, theme::AppTheme, util::format_duration};
 
 fn time_text(time: u32) -> Element<'static, Message, AppTheme> {
     text(format_duration(time))
-        .size(theme::TEXT_SIZE_XS)
+        .size(theme::text_size_xs())
         .style(fg_secondary())
-        .width(theme::TIME_TEXT_WIDTH)
+        .width(theme::time_text_width())
         .center()
         .into()
 }
@@ -34,9 +34,9 @@ pub(super) fn view_playbar<'a>(player: &'a MusicPlayer) -> Element<'a, Message, 
     let track_thumb: Element<'a, Message, AppTheme> = if let Some(t) = track {
         let thumb = player.thumbnail_index.get(t.source, t.primary_id());
 
-        thumbnail(theme::PLAYBAR_THUMBNAIL_SIZE, thumb)
+        thumbnail(theme::playbar_thumbnail_size(), thumb)
     } else {
-        icons::icon(icons::MUSIC_ICON, theme::PLAYBAR_THUMBNAIL_SIZE)
+        icons::icon(icons::MUSIC_ICON, theme::playbar_thumbnail_size())
             .style(icon_style_fg_muted())
             .into()
     };
@@ -44,7 +44,7 @@ pub(super) fn view_playbar<'a>(player: &'a MusicPlayer) -> Element<'a, Message, 
     let children = std::iter::once(text(title).into())
         .chain(track.and_then(|t| subtitle_artists(player.session.focused, t, dir)));
 
-    let track_info = Column::with_children(children).spacing(theme::SPACING_XXS);
+    let track_info = Column::with_children(children).spacing(theme::spacing_xxs());
 
     let elapsed_text = time_text((player.playback_progress() * player.duration) as u32);
     let total_text = time_text(player.duration as u32);
@@ -54,28 +54,28 @@ pub(super) fn view_playbar<'a>(player: &'a MusicPlayer) -> Element<'a, Message, 
             [
                 icon_button(
                     dir.mirror(icons::SKIP_BACK_ICON, icons::SKIP_FORWARD_ICON),
-                    theme::ICON_SIZE_MD,
+                    theme::icon_size_md(),
                     icon_style_fg(),
                 )
-                .padding(theme::SPACING_2XS)
+                .padding(theme::spacing_2xs())
                 .on_press(Message::PreviousTrack)
                 .into(),
                 play_pause_button(player.is_playing)
-                    .padding(theme::SPACING_SM)
+                    .padding(theme::spacing_sm())
                     .on_press(Message::TogglePlayPause)
                     .into(),
                 icon_button(
                     dir.mirror(icons::SKIP_FORWARD_ICON, icons::SKIP_BACK_ICON),
-                    theme::ICON_SIZE_MD,
+                    theme::icon_size_md(),
                     icon_style_fg(),
                 )
-                .padding(theme::SPACING_2XS)
+                .padding(theme::spacing_2xs())
                 .on_press(Message::NextTrack)
                 .into(),
             ]
             .into_iter(),
         )
-        .spacing(theme::SPACING_SM)
+        .spacing(theme::spacing_sm())
         .align_y(alignment::Vertical::Center),
     )
     .center_x(Length::Fill);
@@ -89,10 +89,10 @@ pub(super) fn view_playbar<'a>(player: &'a MusicPlayer) -> Element<'a, Message, 
     .into();
 
     let controls_and_progress =
-        Column::with_children([controls.into(), progress]).spacing(theme::SPACING_XS);
+        Column::with_children([controls.into(), progress]).spacing(theme::spacing_xs());
 
     let volume_slider = slider(0.0..=1.0, player.session.volume, Message::SetVolume)
-        .width(theme::VOLUME_SLIDER_WIDTH)
+        .width(theme::volume_slider_width())
         .step(0.01f32);
 
     let queue_btn = playbar_toggle_button(icons::QUEUE_ICON, player.session.show_queue)
@@ -114,11 +114,11 @@ pub(super) fn view_playbar<'a>(player: &'a MusicPlayer) -> Element<'a, Message, 
         dir.row(
             [
                 Container::new(track_thumb)
-                    .width(theme::PLAYBAR_THUMBNAIL_SIZE)
-                    .height(theme::PLAYBAR_THUMBNAIL_SIZE)
+                    .width(theme::playbar_thumbnail_size())
+                    .height(theme::playbar_thumbnail_size())
                     .into(),
                 Container::new(track_info)
-                    .width(theme::PLAYBAR_TRACK_INFO_WIDTH)
+                    .width(theme::playbar_track_info_width())
                     .align_x(dir.align())
                     .into(),
                 like_btn.into(),
@@ -127,7 +127,7 @@ pub(super) fn view_playbar<'a>(player: &'a MusicPlayer) -> Element<'a, Message, 
                     .width(Length::Fill)
                     .into(),
                 Container::new(total_text).into(),
-                icons::icon(icons::VOLUME_ICON, theme::ICON_SIZE_SM)
+                icons::icon(icons::VOLUME_ICON, theme::icon_size_sm())
                     .style(icon_style_fg_secondary())
                     .into(),
                 volume_slider.into(),
@@ -137,9 +137,9 @@ pub(super) fn view_playbar<'a>(player: &'a MusicPlayer) -> Element<'a, Message, 
             ]
             .into_iter(),
         )
-        .spacing(theme::SPACING_MD)
+        .spacing(theme::spacing_md())
         .align_y(alignment::Vertical::Center)
-        .padding([theme::SPACING_LG, theme::SPACING_XL]),
+        .padding([theme::spacing_lg(), theme::spacing_xl()]),
     )
     .style(bg_tertiary())
     .into()

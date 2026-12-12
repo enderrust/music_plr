@@ -23,8 +23,6 @@ use crate::{
     theme::{self, AppTheme},
 };
 
-const TOOLTIP_HEIGHT: f32 = 20.0;
-
 fn section<'a>(
     dir: Direction,
     label: &'a str,
@@ -32,9 +30,9 @@ fn section<'a>(
 ) -> Element<'a, Message, AppTheme> {
     dir.column([
         section_label(dir, label),
-        dir.column(children).spacing(theme::SPACING_SM).into(),
+        dir.column(children).spacing(theme::spacing_sm()).into(),
     ])
-    .spacing(theme::SPACING_MD)
+    .spacing(theme::spacing_md())
     .into()
 }
 
@@ -42,18 +40,18 @@ fn kpi(value: String, label: &'static str) -> Element<'static, Message, AppTheme
     Container::new(
         Column::with_children([
             text(value)
-                .size(theme::TEXT_SIZE_XL)
+                .size(theme::text_size_xl())
                 .style(fg_accent())
                 .into(),
             text(label)
-                .size(theme::TEXT_SIZE_SM)
+                .size(theme::text_size_sm())
                 .style(fg_secondary())
                 .into(),
         ])
-        .spacing(theme::SPACING_2XS),
+        .spacing(theme::spacing_2xs()),
     )
     .width(196.0)
-    .padding(theme::SPACING_MD)
+    .padding(theme::spacing_md())
     .style(bg_popup())
     .into()
 }
@@ -99,7 +97,7 @@ fn kpi_section<'a>(
         ]
         .into_iter(),
     )
-    .spacing(theme::SPACING_SM)
+    .spacing(theme::spacing_sm())
     .wrap()
     .into()
 }
@@ -117,13 +115,13 @@ fn rank_row(
         (item.secs as f32 / max as f32).clamp(0.0, 1.0)
     };
     let info = Column::with_children([
-        text(item.label).size(theme::TEXT_SIZE_MD).into(),
+        text(item.label).size(theme::text_size_md()).into(),
         text(item.detail)
-            .size(theme::TEXT_SIZE_XS)
+            .size(theme::text_size_xs())
             .style(fg_secondary())
             .into(),
     ])
-    .spacing(theme::SPACING_XXS)
+    .spacing(theme::spacing_xxs())
     .width(Length::Fill);
     let trailing = Column::with_children([
         ProgressBar::new(0.0..=1.0, fraction)
@@ -135,19 +133,19 @@ fn rank_row(
             (player.strings.n_plays)(item.plays as u64),
             duration_text(item.secs, player.strings)
         ))
-        .size(theme::TEXT_SIZE_XS)
+        .size(theme::text_size_xs())
         .style(fg_secondary())
         .into(),
     ])
-    .spacing(theme::SPACING_XXS)
+    .spacing(theme::spacing_xxs())
     .width(Length::Fill);
     let art = thumbnail(
-        theme::THUMBNAIL_SIZE,
+        theme::thumbnail_size(),
         item.source
             .and_then(|provider| player.thumbnail_index.get(provider, &item.id)),
     );
     dir.row([leading_number(index), art, info.into(), trailing.into()].into_iter())
-        .spacing(theme::SPACING_SM)
+        .spacing(theme::spacing_sm())
         .align_y(alignment::Vertical::Center)
         .into()
 }
@@ -201,7 +199,7 @@ fn hour_heatmap(dir: Direction, hours: &[u64; 24], max: u64) -> Element<'_, Mess
         let ratio = (*secs as f32 / max.max(1) as f32).clamp(0.0, 1.0);
         Container::new(
             text(format!("{hour:02}"))
-                .size(theme::TEXT_SIZE_XS)
+                .size(theme::text_size_xs())
                 .center(),
         )
         .center(Length::Fill)
@@ -219,7 +217,7 @@ fn hour_heatmap(dir: Direction, hours: &[u64; 24], max: u64) -> Element<'_, Mess
             );
             container::Style {
                 background: Some(color.into()),
-                border: border::rounded(theme::RADIUS_SM),
+                border: border::rounded(theme::radius_sm()),
                 text_color: Some(if color.relative_contrast(palette.fg) < 3.0 {
                     palette.bg_tertiary
                 } else {
@@ -230,7 +228,7 @@ fn hour_heatmap(dir: Direction, hours: &[u64; 24], max: u64) -> Element<'_, Mess
         })
         .into()
     });
-    dir.row(cells).spacing(theme::SPACING_2XS).into()
+    dir.row(cells).spacing(theme::spacing_2xs()).into()
 }
 
 fn controls<'a>(
@@ -284,7 +282,7 @@ fn controls<'a>(
             ]
             .into_iter(),
         )
-        .spacing(theme::SPACING_SM)
+        .spacing(theme::spacing_sm())
         .into()
     } else {
         text_button(tr.stats_clear)
@@ -337,7 +335,7 @@ fn chart_section<'a>(
             .filter_map(|(index, bucket)| {
                 (index % step == 0 || index + 1 == snapshot.timeline.len()).then_some(
                     text(&bucket.label)
-                        .size(theme::TEXT_SIZE_XS)
+                        .size(theme::text_size_xs())
                         .width(Length::Fill)
                         .center()
                         .into(),
@@ -348,22 +346,22 @@ fn chart_section<'a>(
         .or(selected)
         .and_then(|index| snapshot.timeline.get(index))
         .map_or_else(
-            || Space::new().height(TOOLTIP_HEIGHT).into(),
+            || Space::new().height(theme::tooltip_height()).into(),
             |bucket| {
                 Container::new(
                     text(bucket_detail(bucket, strings))
-                        .size(theme::TEXT_SIZE_SM)
+                        .size(theme::text_size_sm())
                         .style(fg_secondary())
                         .wrapping(text::Wrapping::None),
                 )
-                .height(TOOLTIP_HEIGHT)
+                .height(theme::tooltip_height())
                 .align_y(alignment::Vertical::Center)
                 .into()
             },
         );
     let body = dir
         .column([tooltip, chart, labels.into()])
-        .spacing(theme::SPACING_2XS);
+        .spacing(theme::spacing_2xs());
     section(dir, label, [body.into()])
 }
 
@@ -377,10 +375,11 @@ pub(super) fn view_stats<'a>(
     let header = section_label(dir, tr.stats);
     let control_column = dir
         .column(controls(player, pane, data))
-        .spacing(theme::SPACING_SM);
+        .spacing(theme::spacing_sm());
 
     let stats_container = |content| {
-        scrollable(Container::new(content).padding([theme::SPACING_MD, theme::SPACING_XL])).into()
+        scrollable(Container::new(content).padding([theme::spacing_md(), theme::spacing_xl()]))
+            .into()
     };
 
     let Some(snapshot) = data.snapshot.as_ref() else {
@@ -390,7 +389,7 @@ pub(super) fn view_stats<'a>(
     if snapshot.plays == 0 {
         let content = dir
             .column([header, control_column.into(), empty_state(tr.stats_empty)])
-            .spacing(theme::SPACING_MD);
+            .spacing(theme::spacing_md());
         return stats_container(content);
     }
 
@@ -423,7 +422,7 @@ pub(super) fn view_stats<'a>(
             .chain(genres)
             .chain([provider_section(player, dir, &snapshot.providers), hours]),
         )
-        .spacing(theme::SPACING_LG);
+        .spacing(theme::spacing_lg());
 
     stats_container(content)
 }

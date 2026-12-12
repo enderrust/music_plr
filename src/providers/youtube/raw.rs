@@ -233,9 +233,23 @@ pub(super) fn raw_row_video_id(row: &Value) -> Option<&str> {
 }
 
 pub(super) fn thumbnail_list_url(thumbnails: Option<&Value>) -> String {
-    thumbnails
-        .and_then(Value::as_array)
-        .and_then(|thumbnails| thumbnails.last())
+    let Some(list) = thumbnails.and_then(Value::as_array) else {
+        return String::new();
+    };
+    // Rows/cards render at <=120px, but the last entry is often the
+    // 544px+ original: picking it costs several times the decode work
+    // and RAM per row. Take the smallest rendition at least 240px wide
+    // (2x the largest display size), falling back to the last entry.
+    let picked = list
+        .iter()
+        .find(|thumb| {
+            thumb
+                .get("width")
+                .and_then(Value::as_u64)
+                .is_some_and(|width| width >= 240)
+        })
+        .or_else(|| list.last());
+    picked
         .and_then(|thumbnail| thumbnail.get("url"))
         .and_then(Value::as_str)
         .unwrap_or("")

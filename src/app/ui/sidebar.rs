@@ -36,18 +36,18 @@ fn shared_row<'a>(
 ) -> Container<'a, Message, AppTheme> {
     Container::new(
         dir.row(children)
-            .spacing(theme::SPACING_MD)
+            .spacing(theme::spacing_md())
             .align_y(alignment::Vertical::Center),
     )
-    .padding([theme::SPACING_SM, theme::SPACING_MD])
+    .padding([theme::spacing_sm(), theme::spacing_md()])
     .style(move |theme: &AppTheme| iced::widget::container::Style {
         background,
         border: if is_dragging_this {
-            iced::border::rounded(theme::RADIUS_MD)
+            iced::border::rounded(theme::radius_md())
                 .width(2.0)
                 .color(theme.palette.accent)
         } else {
-            iced::border::rounded(theme::RADIUS_MD)
+            iced::border::rounded(theme::radius_md())
         },
         ..Default::default()
     })
@@ -90,7 +90,7 @@ fn playlist_row<'a>(
     MouseArea::new(shared_row(
         player.strings.direction,
         [
-            icons::icon(icon, theme::ICON_SIZE_MD)
+            icons::icon(icon, theme::icon_size_md())
                 .style(icon_style_tab(interacting))
                 .into(),
             text(name).style(fg_tab(interacting)).into(),
@@ -142,7 +142,7 @@ fn server_playlist_row<'a>(
     // server is the source of truth, so the count is stale until it lands.
     let trailing: Element<'a, Message, AppTheme> = if player.server_playlist_write_pending(&target)
     {
-        icons::icon(icons::REFRESH_ICON, theme::ICON_SIZE_SM)
+        icons::icon(icons::REFRESH_ICON, theme::icon_size_sm())
             .style(icon_style_fg_muted())
             .into()
     } else {
@@ -152,7 +152,7 @@ fn server_playlist_row<'a>(
     MouseArea::new(shared_row(
         dir,
         [
-            icons::icon(icons::MUSIC_ICON, theme::ICON_SIZE_MD)
+            icons::icon(icons::MUSIC_ICON, theme::icon_size_md())
                 .style(icon_style_tab(interacting))
                 .into(),
             text(&entry.name).style(fg_tab(interacting)).into(),
@@ -192,7 +192,7 @@ fn server_group_header(
     let header = dir
         .row(
             [
-                icons::icon(icons::CACHE_ICON, theme::ICON_SIZE_MD)
+                icons::icon(icons::CACHE_ICON, theme::icon_size_md())
                     .style(icon_style_fg_muted())
                     .into(),
                 text(player.strings.provider(provider))
@@ -203,14 +203,14 @@ fn server_group_header(
                         [
                             icon_button(
                                 icons::ADD_ICON,
-                                theme::ICON_SIZE_SM,
+                                theme::icon_size_sm(),
                                 icon_style_fg_secondary(),
                             )
                             .on_press(Message::OpenNewServerPlaylist(provider))
                             .into(),
                             icon_button(
                                 icons::REFRESH_ICON,
-                                theme::ICON_SIZE_SM,
+                                theme::icon_size_sm(),
                                 icon_style_fg_muted(),
                             )
                             .on_press_maybe(
@@ -220,21 +220,21 @@ fn server_group_header(
                         ]
                         .into_iter(),
                     )
-                    .spacing(theme::SPACING_XS)
+                    .spacing(theme::spacing_xs())
                     .align_y(alignment::Vertical::Center),
                 ),
             ]
             .into_iter(),
         )
-        .spacing(theme::SPACING_SM)
+        .spacing(theme::spacing_sm())
         .align_y(alignment::Vertical::Center);
 
     Container::new(header)
-        .padding([theme::SPACING_XS, theme::SPACING_MD])
+        .padding([theme::spacing_xs(), theme::spacing_md()])
         .width(Length::Fill)
         .style(move |theme: &AppTheme| iced::widget::container::Style {
             background: is_drop_target.then(|| theme.palette.bg_current.into()),
-            border: iced::border::rounded(theme::RADIUS_MD),
+            border: iced::border::rounded(theme::radius_md()),
             ..Default::default()
         })
         .into()
@@ -262,16 +262,16 @@ fn library_row<'a>(
         p.fg_secondary
     };
     let thumb = player.thumbnail_index.get(item.provider, &item.id);
-    let thumb = thumbnail(theme::ICON_SIZE_LG + 4.0, thumb);
+    let thumb = thumbnail(theme::icon_size_lg() + 4.0, thumb);
     let is_hovered = player.drag.is_hovered_card(item);
     let dir = player.strings.direction;
     let label = dir.leading(
         dir.row([thumb, text(&item.title).color(text_color).into()].into_iter())
-            .spacing(theme::SPACING_MD)
+            .spacing(theme::spacing_md())
             .align_y(alignment::Vertical::Center),
     );
     let toggle_btn = toggle_bookmark_button(true)
-        .padding(theme::SPACING_XS)
+        .padding(theme::spacing_xs())
         .on_press(Message::ToggleLibrarySave(item.clone()));
 
     let background = if is_dragging_this {
@@ -315,15 +315,15 @@ fn sidebar_button<'a>(
 ) -> Button<'a, Message, AppTheme> {
     Button::new(content)
         .width(Length::Fill)
-        .padding([theme::SPACING_SM, theme::SPACING_MD])
+        .padding([theme::spacing_sm(), theme::spacing_md()])
 }
 
 fn library_collapsed<'a>(
     dir: crate::i18n::Direction,
     msg: impl text::IntoFragment<'a>,
 ) -> Element<'a, Message, AppTheme> {
-    Container::new(text(msg).style(fg_secondary()).size(theme::TEXT_SIZE_SM))
-        .padding([theme::SPACING_XS, theme::SPACING_MD])
+    Container::new(text(msg).style(fg_secondary()).size(theme::text_size_sm()))
+        .padding([theme::spacing_xs(), theme::spacing_md()])
         .width(Length::Fill)
         .align_x(dir.align())
         .into()
@@ -337,7 +337,7 @@ fn nav_icon_button(
 ) -> Element<'static, Message, AppTheme> {
     Button::new(
         Container::new(
-            icons::icon(icon, theme::ICON_SIZE_MD).style(icon_color(if can {
+            icons::icon(icon, theme::icon_size_md()).style(icon_color(if can {
                 p.fg
             } else {
                 p.fg_muted
@@ -345,7 +345,7 @@ fn nav_icon_button(
         )
         .center(Length::Fill),
     )
-    .padding(theme::SPACING_2XS)
+    .padding(theme::spacing_2xs())
     .style(button_style_nav(can))
     .height(Length::Shrink)
     .on_press_maybe(if can { Some(on_press) } else { None })
@@ -380,9 +380,9 @@ pub(super) fn view_sidebar(player: &MusicPlayer) -> Element<'_, Message, AppThem
             ]
             .into_iter(),
         )
-        .spacing(theme::SPACING_XS)
+        .spacing(theme::spacing_xs())
         .align_y(alignment::Vertical::Center)
-        .padding([theme::SPACING_MD, theme::SPACING_XL]);
+        .padding([theme::spacing_md(), theme::spacing_xl()]);
 
     let nav_items = [
         sidebar_nav_item(player.strings.home, ViewData::new_home(), player, None),
@@ -454,7 +454,7 @@ pub(super) fn view_sidebar(player: &MusicPlayer) -> Element<'_, Message, AppThem
     let library_section: Element<'_, Message, AppTheme> = if player.library.items.is_empty() {
         library_collapsed(player.strings.direction, player.strings.nothing_saved_yet)
     } else if player.session.library_expanded {
-        scrollable(Column::with_children(library_items).spacing(theme::SPACING_XS))
+        scrollable(Column::with_children(library_items).spacing(theme::spacing_xs()))
             .id(LIBRARY_LIST_ID)
             // Keep the captured offset fresh so a row's card menu anchors at
             // the cursor rather than at the unscrolled position.
@@ -471,7 +471,7 @@ pub(super) fn view_sidebar(player: &MusicPlayer) -> Element<'_, Message, AppThem
     let library_header = Button::new(
         dir.row(
             [
-                icons::icon(icons::BOOKMARK_ICON, theme::ICON_SIZE_LG)
+                icons::icon(icons::BOOKMARK_ICON, theme::icon_size_lg())
                     .style(icon_style_fg_muted())
                     .into(),
                 text(player.strings.library).into(),
@@ -482,18 +482,18 @@ pub(super) fn view_sidebar(player: &MusicPlayer) -> Element<'_, Message, AppThem
                         } else {
                             icons::CHEVRON_DOWN_ICON
                         },
-                        theme::ICON_SIZE_LG,
+                        theme::icon_size_lg(),
                     )
                     .style(icon_style_fg_muted()),
                 ),
             ]
             .into_iter(),
         )
-        .spacing(theme::SPACING_SM)
+        .spacing(theme::spacing_sm())
         .align_y(alignment::Vertical::Center),
     )
     .width(Length::Fill)
-    .padding([theme::SPACING_SM, theme::SPACING_MD])
+    .padding([theme::spacing_sm(), theme::spacing_md()])
     .style(button_style_list_item(false))
     .on_press(Message::ToggleLibraryExpanded)
     .into();
@@ -509,12 +509,12 @@ pub(super) fn view_sidebar(player: &MusicPlayer) -> Element<'_, Message, AppThem
                     )
                     .on_input(Message::NewPlaylistNameChanged)
                     .align_x(dir.align())
-                    .padding(theme::SPACING_SM),
+                    .padding(theme::spacing_sm()),
                 ),
                 Button::new(
-                    icons::icon(icons::ADD_ICON, theme::ICON_SIZE_SM).style(icon_style_primary()),
+                    icons::icon(icons::ADD_ICON, theme::icon_size_sm()).style(icon_style_primary()),
                 )
-                .padding(theme::SPACING_SM)
+                .padding(theme::spacing_sm())
                 .style(button_style_primary())
                 .on_press(Message::CreatePlaylist)
                 .into(),
@@ -522,15 +522,15 @@ pub(super) fn view_sidebar(player: &MusicPlayer) -> Element<'_, Message, AppThem
             .into_iter(),
         )
         .align_y(alignment::Vertical::Center)
-        .spacing(theme::SPACING_SM)
-        .padding([theme::SPACING_XS, theme::SPACING_SM]);
+        .spacing(theme::spacing_sm())
+        .padding([theme::spacing_xs(), theme::spacing_sm()]);
 
     let import_btn = Container::new(
         Button::new(
             dir.leading(
                 dir.row(
                     [
-                        icons::icon(icons::FOLDER_ICON, theme::ICON_SIZE_MD)
+                        icons::icon(icons::FOLDER_ICON, theme::icon_size_md())
                             .style(icon_style_fg_secondary())
                             .into(),
                         text(player.strings.import_playlist)
@@ -539,37 +539,39 @@ pub(super) fn view_sidebar(player: &MusicPlayer) -> Element<'_, Message, AppThem
                     ]
                     .into_iter(),
                 )
-                .spacing(theme::SPACING_SM)
+                .spacing(theme::spacing_sm())
                 .align_y(alignment::Vertical::Center),
             ),
         )
         .width(Length::Fill)
-        .padding([theme::SPACING_XS, theme::SPACING_SM])
+        .padding([theme::spacing_xs(), theme::spacing_sm()])
         .on_press(Message::OpenImportPlaylist),
     )
-    .padding(theme::SPACING_XS)
+    .padding(theme::spacing_xs())
     .into();
 
-    let server_playlist_section: Element<'_, Message, AppTheme> =
-        if server_playlist_rows.peek().is_none() {
-            widget::Space::new().into()
-        } else {
-            Column::with_children([
-                widget::rule::horizontal(1).into(),
-                scrollable(Column::with_children(server_playlist_rows).spacing(theme::SPACING_XS))
-                    .id(SIDEBAR_SERVER_PLAYLISTS_LIST_ID)
-                    // Keep the captured offset fresh: row hit-testing and drop
-                    // targets are resolved against it, so a stale offset would
-                    // address the wrong row after scrolling.
-                    .on_scroll(|vp| {
-                        super::scrolled(ScrollTarget::ServerPlaylists, vp.absolute_offset())
-                    })
-                    .height(Length::FillPortion(2))
-                    .into(),
-            ])
-            .spacing(theme::SPACING_XS)
-            .into()
-        };
+    let server_playlist_section: Element<'_, Message, AppTheme> = if server_playlist_rows
+        .peek()
+        .is_none()
+    {
+        widget::Space::new().into()
+    } else {
+        Column::with_children([
+            widget::rule::horizontal(1).into(),
+            scrollable(Column::with_children(server_playlist_rows).spacing(theme::spacing_xs()))
+                .id(SIDEBAR_SERVER_PLAYLISTS_LIST_ID)
+                // Keep the captured offset fresh: row hit-testing and drop
+                // targets are resolved against it, so a stale offset would
+                // address the wrong row after scrolling.
+                .on_scroll(|vp| {
+                    super::scrolled(ScrollTarget::ServerPlaylists, vp.absolute_offset())
+                })
+                .height(Length::FillPortion(2))
+                .into(),
+        ])
+        .spacing(theme::spacing_xs())
+        .into()
+    };
 
     let stack = Stack::with_children([
         Container::new(icons::icon(icons::LOGO_ICON, 200.0).style(icon_style_accent_dimmed()))
@@ -579,11 +581,11 @@ pub(super) fn view_sidebar(player: &MusicPlayer) -> Element<'_, Message, AppThem
             nav_buttons.into(),
             widget::rule::horizontal(1).into(),
             Column::with_children(nav_items)
-                .spacing(theme::SPACING_XS)
+                .spacing(theme::spacing_xs())
                 .into(),
             widget::rule::horizontal(1).into(),
             create_row.into(),
-            scrollable(Column::with_children(playlist_items).spacing(theme::SPACING_XS))
+            scrollable(Column::with_children(playlist_items).spacing(theme::spacing_xs()))
                 .id(SIDEBAR_LIST_ID)
                 .on_scroll(|vp| super::scrolled(ScrollTarget::Sidebar, vp.absolute_offset()))
                 .height(Length::FillPortion(2))
@@ -594,13 +596,13 @@ pub(super) fn view_sidebar(player: &MusicPlayer) -> Element<'_, Message, AppThem
             library_header,
             library_section,
         ])
-        .spacing(theme::SPACING_XS)
-        .padding([0.0, theme::SPACING_XS])
+        .spacing(theme::spacing_xs())
+        .padding([0.0, theme::spacing_xs()])
         .into(),
     ]);
 
     Container::new(stack)
-        .width(theme::SIDEBAR_WIDTH)
+        .width(theme::sidebar_width())
         .style(bg_secondary())
         .into()
 }
@@ -624,7 +626,7 @@ fn sidebar_nav_item<'a>(
     let content = dir
         .row(
             [
-                icons::icon(icon_name, theme::ICON_SIZE_MD)
+                icons::icon(icon_name, theme::icon_size_md())
                     .style(icon_style_tab(is_active))
                     .into(),
                 text(name).into(),
@@ -632,7 +634,7 @@ fn sidebar_nav_item<'a>(
             .into_iter()
             .chain(count.map(|count| dir.trailing(text(count)))),
         )
-        .spacing(theme::SPACING_MD)
+        .spacing(theme::spacing_md())
         .align_y(alignment::Vertical::Center);
     // A row with a count fills its button through the trailing container, which
     // already pushes the label group to the reading start; without one the group

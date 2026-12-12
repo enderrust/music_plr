@@ -40,7 +40,7 @@ pub(super) fn view_drop_indicator(rect: Rectangle) -> Element<'static, Message, 
         Container::new(
             Space::new()
                 .width(rect.width)
-                .height(crate::theme::DROP_LINE_HEIGHT),
+                .height(crate::theme::drop_line_height()),
         )
         .style(|theme: &AppTheme| container::Style {
             background: Some(theme.palette.accent.into()),
@@ -67,12 +67,12 @@ pub fn pos_absolute(
 pub(super) fn view_notification(toast: &crate::app::Toast) -> Element<'_, Message, AppTheme> {
     pos_absolute(
         Container::new(opaque(
-            Container::new(text(toast.message.as_ref()).size(theme::TEXT_SIZE_LG))
-                .padding([theme::SPACING_MD, theme::SPACING_LG])
+            Container::new(text(toast.message.as_ref()).size(theme::text_size_lg()))
+                .padding([theme::spacing_md(), theme::spacing_lg()])
                 .style(bg_toast(toast.is_error))
-                .max_width(theme::DIALOG_WIDTH_LG),
+                .max_width(theme::dialog_width_lg()),
         ))
-        .padding(theme::SPACING_2XL)
+        .padding(theme::spacing_2xl())
         .into(),
         Length::Fill,
         Length::Fill,

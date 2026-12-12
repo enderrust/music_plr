@@ -52,7 +52,7 @@ pub fn bg_overlay() -> impl Fn(&AppTheme) -> container::Style + 'static {
 pub fn bg_rounded(bg: fn(&Palette) -> Color) -> impl Fn(&AppTheme) -> container::Style + 'static {
     move |theme| container::Style {
         background: Some(bg(&theme.palette).into()),
-        border: border::rounded(theme::RADIUS_MD),
+        border: border::rounded(theme::radius_md()),
         ..Default::default()
     }
 }
@@ -77,7 +77,7 @@ pub fn bg_toast(is_error: bool) -> impl Fn(&AppTheme) -> container::Style + 'sta
             border: border::Border {
                 color: border_color,
                 width: 2.0,
-                radius: border::Radius::from(theme::RADIUS_MD),
+                radius: border::Radius::from(theme::radius_md()),
             },
             ..Default::default()
         }
@@ -181,7 +181,7 @@ pub fn button_style_primary() -> impl Fn(&AppTheme, button::Status) -> button::S
     button_style(
         |p, hot| Some(if hot { p.accent_hover } else { p.accent }),
         |p, _| p.fg_on_accent,
-        theme::RADIUS_SM,
+        theme::radius_sm(),
     )
 }
 
@@ -203,7 +203,7 @@ pub fn button_style_playbar(
             })
         },
         move |p, _| if enabled { p.fg_on_accent } else { p.fg },
-        theme::RADIUS_SM,
+        theme::radius_sm(),
     )
 }
 
@@ -211,7 +211,7 @@ pub fn button_style_danger() -> impl Fn(&AppTheme, button::Status) -> button::St
     button_style(
         |p, hot| Some(if hot { p.danger_hover } else { p.danger }),
         |p, _| p.fg_on_danger,
-        theme::RADIUS_SM,
+        theme::radius_sm(),
     )
 }
 
@@ -231,7 +231,7 @@ pub fn button_style_nav(
             })
         },
         move |p, _| if enabled { p.fg } else { p.fg_muted },
-        theme::RADIUS_SM,
+        theme::radius_sm(),
     )
 }
 
@@ -249,7 +249,7 @@ pub fn button_style_list_item(
             })
         },
         move |p, _| if active { p.fg } else { p.fg_secondary },
-        theme::RADIUS_SM,
+        theme::radius_sm(),
     )
 }
 
@@ -275,7 +275,7 @@ pub fn button_style_scope(
             } else {
                 p.fg_secondary
             },
-            border: border::rounded(theme::RADIUS_SM),
+            border: border::rounded(theme::radius_sm()),
             ..Default::default()
         }
     }
@@ -288,7 +288,7 @@ pub fn context_menu_item_style(active: bool) -> impl Fn(&AppTheme) -> container:
         } else {
             None
         },
-        border: border::rounded(theme::RADIUS_SM),
+        border: border::rounded(theme::radius_sm()),
         ..Default::default()
     }
 }
@@ -307,7 +307,7 @@ pub fn button_style_panel_item(
             }
         },
         move |p, _| if active { p.fg } else { p.fg_secondary },
-        theme::RADIUS_MD,
+        theme::radius_md(),
     )
 }
 
@@ -315,7 +315,7 @@ pub fn button_style_hist() -> impl Fn(&AppTheme, button::Status) -> button::Styl
     button_style(
         |p, hot| hot.then(|| p.fg.scale_alpha(0.15)),
         |p, hot| if hot { p.fg } else { p.fg_secondary },
-        theme::RADIUS_SM,
+        theme::radius_sm(),
     )
 }
 
@@ -332,6 +332,6 @@ pub fn scroll_padding() -> iced::Padding {
         top: 0.0,
         bottom: 0.0,
         left: 0.0,
-        right: theme::SPACING_MD,
+        right: theme::spacing_md(),
     }
 }

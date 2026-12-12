@@ -72,7 +72,7 @@ pub(super) fn view_import_playlist<'a>(
             let csv_children = [
                 tr.direction
                     .row([preset_row, preset_tabs].into_iter())
-                    .spacing(theme::SPACING_SM)
+                    .spacing(theme::spacing_sm())
                     .align_y(alignment::Vertical::Center)
                     .into(),
                 text_input_row(
@@ -105,7 +105,7 @@ pub(super) fn view_import_playlist<'a>(
             }));
             tr.direction
                 .column(csv_children)
-                .spacing(theme::SPACING_SM)
+                .spacing(theme::spacing_sm())
                 .into()
         }
         ImportMethod::FileList => {
@@ -115,18 +115,18 @@ pub(super) fn view_import_playlist<'a>(
                     text_input(tr.import_pattern_lbl, pat)
                         .on_input(move |v| Message::ImportPatternChanged(i, v))
                         .align_x(tr.direction.align())
-                        .padding(theme::SPACING_SM),
+                        .padding(theme::spacing_sm()),
                 );
                 let remove = Button::new(
-                    icons::icon(icons::DELETE_ICON, theme::ICON_SIZE_SM)
+                    icons::icon(icons::DELETE_ICON, theme::icon_size_sm())
                         .style(icon_style_fg_muted()),
                 )
-                .padding(theme::SPACING_XS)
+                .padding(theme::spacing_xs())
                 .on_press(Message::ImportRemovePattern(i))
                 .into();
                 tr.direction
                     .row([input, remove].into_iter())
-                    .spacing(theme::SPACING_SM)
+                    .spacing(theme::spacing_sm())
                     .align_y(alignment::Vertical::Center)
                     .into()
             });
@@ -137,11 +137,11 @@ pub(super) fn view_import_playlist<'a>(
                 .column([
                     tr.direction
                         .column(pattern_rows)
-                        .spacing(theme::SPACING_XS)
+                        .spacing(theme::spacing_xs())
                         .into(),
                     add,
                 ])
-                .spacing(theme::SPACING_SM)
+                .spacing(theme::spacing_sm())
                 .into()
         }
     };
@@ -160,7 +160,7 @@ pub(super) fn view_import_playlist<'a>(
     let cancel_btn = dialog_button(tr.cancel).on_press(Message::CloseDialog);
 
     let children = [
-        text(tr.import_playlist).size(theme::TEXT_SIZE_LG).into(),
+        text(tr.import_playlist).size(theme::text_size_lg()).into(),
         method_row,
     ]
     .into_iter()
@@ -184,16 +184,16 @@ pub(super) fn view_import_playlist<'a>(
     .chain([tr
         .direction
         .row([cancel_btn.into(), select_btn.into()].into_iter())
-        .spacing(theme::SPACING_SM)
+        .spacing(theme::spacing_sm())
         .align_y(alignment::Vertical::Center)
         .into()]);
 
     let dialog_col = tr
         .direction
         .column(children)
-        .spacing(theme::SPACING_MD)
-        .padding(theme::SPACING_MD)
-        .width(theme::DIALOG_WIDTH_LG);
+        .spacing(theme::spacing_md())
+        .padding(theme::spacing_md())
+        .width(theme::dialog_width_lg());
 
     view_dialog(dialog_col.into(), Message::CloseDialog)
 }

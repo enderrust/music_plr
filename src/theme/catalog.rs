@@ -6,7 +6,7 @@
 
 use iced::{widget, Color};
 
-use super::{AppTheme, RADIUS_LG, RADIUS_MD, RADIUS_SM};
+use super::{radius_lg, radius_md, radius_sm, AppTheme};
 
 impl widget::container::Catalog for AppTheme {
     type Class<'a> = widget::container::StyleFn<'a, AppTheme>;
@@ -92,7 +92,7 @@ impl widget::button::Catalog for AppTheme {
             widget::button::Style {
                 background: Some(bg_color.into()),
                 text_color: p.fg,
-                border: iced::border::rounded(RADIUS_SM),
+                border: iced::border::rounded(radius_sm()),
                 ..Default::default()
             }
         })
@@ -123,7 +123,7 @@ impl widget::scrollable::Catalog for AppTheme {
                         widget::scrollable::Status::Dragged { .. } => p.fg_muted,
                     }
                     .into(),
-                    border: iced::border::rounded(RADIUS_SM),
+                    border: iced::border::rounded(radius_sm()),
                 },
             };
 
@@ -134,7 +134,7 @@ impl widget::scrollable::Catalog for AppTheme {
                 gap: None,
                 auto_scroll: widget::scrollable::AutoScroll {
                     background: p.overlay.into(),
-                    border: iced::border::rounded(RADIUS_LG),
+                    border: iced::border::rounded(radius_lg()),
                     shadow: iced::Shadow {
                         color: Color::BLACK.scale_alpha(0.7),
                         offset: iced::Vector::ZERO,
@@ -195,7 +195,9 @@ impl widget::overlay::menu::Catalog for AppTheme {
             let p = &theme.palette;
             widget::overlay::menu::Style {
                 background: p.bg_secondary.into(),
-                border: iced::border::rounded(RADIUS_MD).color(p.fg_muted).width(1),
+                border: iced::border::rounded(radius_md())
+                    .color(p.fg_muted)
+                    .width(1),
                 text_color: p.fg,
                 selected_text_color: p.fg_on_accent,
                 selected_background: p.accent.into(),
@@ -232,7 +234,7 @@ impl widget::pick_list::Catalog for AppTheme {
                 placeholder_color: p.fg_muted,
                 handle_color: p.fg_secondary,
                 background: p.bg_tertiary.into(),
-                border: iced::border::rounded(RADIUS_MD)
+                border: iced::border::rounded(radius_md())
                     .color(border_color)
                     .width(1),
             }
@@ -265,7 +267,7 @@ impl widget::text_input::Catalog for AppTheme {
             };
             widget::text_input::Style {
                 background: p.bg_tertiary.into(),
-                border: iced::border::rounded(RADIUS_MD)
+                border: iced::border::rounded(radius_md())
                     .color(border_color)
                     .width(1),
                 icon: p.fg_muted,
@@ -310,7 +312,7 @@ impl widget::text_editor::Catalog for AppTheme {
     fn default<'a>() -> Self::Class<'a> {
         Box::new(|theme, _status| widget::text_editor::Style {
             background: iced::Background::Color(theme.palette.bg_tertiary),
-            border: iced::border::rounded(RADIUS_MD),
+            border: iced::border::rounded(radius_md()),
             placeholder: theme.palette.fg_muted,
             value: theme.palette.fg,
             selection: theme.palette.accent.scale_alpha(0.4),
