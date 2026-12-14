@@ -16,7 +16,10 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        target: [aarch64-apple-darwin, x86_64-apple-darwin]
+        # aarch64 only: x86_64 compile was already proven (run 49415066761,
+        # both arches built; only the icon step failed). One job also
+        # halves macOS runner queue pressure.
+        target: [aarch64-apple-darwin]
     steps:
       - uses: actions/checkout@v7
 
