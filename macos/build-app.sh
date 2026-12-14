@@ -22,8 +22,8 @@ mkdir -p "$BUNDLE/Contents/MacOS" "$BUNDLE/Contents/Resources"
 
 sed "s/VERSION/$VERSION/g" macos/Info.plist >"$BUNDLE/Contents/Info.plist"
 cp "$ICNS" "$BUNDLE/Contents/Resources/goosemusic.icns"
-cp "$BINARY" "$BUNDLE/Contents/Macos/goosemusic"
-chmod +x "$BUNDLE/Contents/Macos/goosemusic"
+cp "$BINARY" "$BUNDLE/Contents/MacOS/goosemusic"
+chmod +x "$BUNDLE/Contents/MacOS/goosemusic"
 
 echo "Built $APP  ($VERSION)"
 du -sh "$BUNDLE"
