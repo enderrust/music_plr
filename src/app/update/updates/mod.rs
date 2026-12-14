@@ -25,7 +25,7 @@ use crate::{
 pub const APP_VERSION: &str = env!("CARGO_PKG_VERSION");
 
 /// GitHub repository hosting the release binaries.
-const GITHUB_REPO: &str = "awfghHJVBKLDHIOWAEFGUH/music_plr";
+const GITHUB_REPO: &str = "enderrust/music_plr";
 
 /// Release tag embedded by tagged CI builds; local builds fall back to Cargo's version.
 const APP_RELEASE_TAG: &str = match option_env!("GOOSE_RELEASE_TAG") {
@@ -679,13 +679,13 @@ mod tests {
         assert_eq!(
             asset_url,
             format!(
-                "https://github.com/awfghHJVBKLDHIOWAEFGUH/music_plr/releases/download/v1.5.5-tiny-skia.1/{}",
+                "https://github.com/enderrust/music_plr/releases/download/v1.5.5-tiny-skia.1/{}",
                 asset_name()
             )
         );
         assert_eq!(
             release_url("v1.5.5-tiny-skia.1"),
-            "https://github.com/awfghHJVBKLDHIOWAEFGUH/music_plr/releases/tag/v1.5.5-tiny-skia.1"
+            "https://github.com/enderrust/music_plr/releases/tag/v1.5.5-tiny-skia.1"
         );
     }
 
