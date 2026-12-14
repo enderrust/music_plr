@@ -2,7 +2,7 @@
 
 This repository is an independent TinySkia fork of GooseMusic, currently based on GooseMusic v1.8.1 and using Iced's TinySkia renderer. The goal of this fork is to get TinySkia working without changing the rest of the app.
 
-The v1.8.1 TinySkia migration is on [migration/upstream-v1.8.1-tiny-skia](https://github.com/awfghHJVBKLDHIOWAEFGUH/music_plr/tree/migration/upstream-v1.8.1-tiny-skia).
+The v1.8.1 TinySkia migration is on [migration/upstream-v1.8.1-tiny-skia](https://github.com/enderrust/music_plr/tree/migration/upstream-v1.8.1-tiny-skia).
 
 ## Changes
 
@@ -11,14 +11,17 @@ The v1.8.1 TinySkia migration is on [migration/upstream-v1.8.1-tiny-skia](https:
 - Resolves `iced_tiny_skia 0.14.1` and `tiny-skia 0.11.4`.
 - Enables the Iced `tiny-skia` feature.
 - Removes the single explicit Iced `wgpu` feature.
-- Keeps `image`, `svg`, `tokio`, `canvas`, `advanced`, `crisp`, `web-colors`, `thread-pool`, `x11`, and `wayland`.
+- Keeps `image`, `svg`, `tokio`, `canvas`, `advanced`, `crisp`, `web-colors`, and `wayland`; the `x11` feature is dropped (Wayland-only fork).
 - Updates `Cargo.lock`.
 - Incorporates upstream changes through GooseMusic `v1.8.1`, including the InnerTube migration that replaces the Python/`ytmusicapi` search path and multi-author tracks.
 - Retains the fork's GitHub Releases updater and cross-platform release packaging.
+- Optional providers (Bandcamp/SoundCloud/Audius/Last.fm/MusicBrainz), custom Subsonic/Jellyfin/S3 servers, the Statistics page, and Genius/NetEase lyrics sit behind Cargo features (default on = upstream parity); fork releases build with `--no-default-features` (YouTube + local only), cutting the release binary from 30.9 MB to 24.6 MB.
+- `theme.json` rice overrides: full palette, layout scales/sizes, font, transparent window, background image (see [Rice](#rice-themejson) below).
+- Faster startup: no `yt-dlp --version` subprocess at boot and no per-file sniffing of the thumbnail cache.
 
 The v1.8.1 migration updates the renderer configuration, fork updater, release packaging, and documentation. WGPU-only package records were dropped from the lockfile; a few inactive WGPU-named records remain. No WGPU crate is in the active dependency graph.
 
-The fork's release pipeline publishes Linux, macOS, and Windows assets with SHA-256 sidecars, macOS DMGs, and a Windows Inno Setup installer, and creates draft GitHub Releases.
+The release pipeline publishes Linux (`tar.gz`) and Windows (`zip`) assets with SHA-256 sidecars as a GitHub Release built from the `CHANGELOG.md` section for the tagged upstream version. There is no macOS build.
 
 ## Memory usage
 
@@ -47,7 +50,7 @@ not peak-under-load figures.
 
 ## Build and testing
 
-The v1.8.1 migration branch passes `cargo metadata --locked --no-deps`, `cargo check --locked`, and the fork updater tests. An optimized release build (`cargo build --release --locked`) completed successfully on Linux x86_64 with LTO, `codegen-units = 1`, `panic = "abort"`, and stripping enabled.
+The v1.8.1 migration branch passes `scripts/verify.sh` (nightly fmt, clippy, the full test suite — 508 tests with default features, 444 with `--no-default-features` — and the docs check). Optimized release builds (`cargo build --release --locked`, with and without default features) complete successfully on Linux x86_64 with LTO, `codegen-units = 1`, `panic = "abort"`, and stripping enabled.
 
 The TinySkia renderer configuration remains the same as the v1.7.0 version that passed local runtime checks for audio playback, album artwork, mosaic rendering, and SVG rendering. Validation remains local, not a cross-platform test matrix; no FPS or speed improvement is claimed.
 
@@ -60,9 +63,9 @@ performance guarantees.
 
 For v1.8.1, cross-platform compatibility is expected but not confirmed. I have not tested Windows, macOS, or other Linux distributions for this release, so no measured compatibility rate is claimed.
 
-The renderer change is still limited to configuration: I enabled Iced's TinySkia feature and removed the explicit Iced `wgpu` feature. I left the upstream audio, providers, playback, media controls, file handling, and platform-specific application code alone. The upstream changes through v1.7.0 come from GooseMusic upstream. The Wayland feature is enabled; the X11 feature is dropped (this fork targets Wayland sessions).
+The renderer change is configuration: Iced's TinySkia feature enabled, the explicit `wgpu` feature removed, and the X11 feature dropped (this fork targets Wayland sessions). On top of upstream v1.8.1 the fork also carries the debloat feature gates, the `theme.json` rice layer, the fork updater, and small playback/startup optimizations (player-client persistence and early exit, smaller thumbnail renditions, no boot-time subprocess probes). The core playback path — yt-dlp streaming into the cache file while symphonia decodes — is upstream's.
 
-Basically, I changed how the interface is drawn, not how the app plays music or connects to providers. The build and runtime checks passed on Linux x86_64. Compatibility on Windows, macOS, and other Linux distributions is expected, but not confirmed.
+Basically, I changed how the interface is drawn and how much of the app ships, not how music plays. The build and runtime checks passed on Linux x86_64. Compatibility on Windows and other Linux distributions is expected, but not confirmed; there is no macOS build.
 
 ## Known issue
 
@@ -73,7 +76,7 @@ Very long track titles can sometimes overlap the next row in the upright track l
 You need the Rust toolchain.
 
 ```bash
-git clone --branch migration/upstream-v1.8.1-tiny-skia https://github.com/awfghHJVBKLDHIOWAEFGUH/music_plr.git
+git clone --branch migration/upstream-v1.8.1-tiny-skia https://github.com/enderrust/music_plr.git
 cd music_plr
 cargo build --release --locked --no-default-features
 ```
@@ -123,11 +126,11 @@ scales `spacing_scale`, `radius_scale`, `text_scale`, `icon_scale`,
 
 The binary is in `target/release/`.
 
-The `v1.8.1-tiny-skia.1` release is being prepared on [GitHub Releases](https://github.com/awfghHJVBKLDHIOWAEFGUH/music_plr/releases). Release assets will be available there after the release workflow completes.
+The `v1.8.1-tiny-skia.1` release is cut from this branch's `v1.8.1-tiny-skia.1` tag and published on [GitHub Releases](https://github.com/enderrust/music_plr/releases/tag/v1.8.1-tiny-skia.1) by the release workflow (Linux tarball + Windows zip, each with a `.sha256` sidecar). The in-app updater follows the fork's releases from there.
 
 ## Links
 
-- [TinySkia v1.8.1 migration branch](https://github.com/awfghHJVBKLDHIOWAEFGUH/music_plr/tree/migration/upstream-v1.8.1-tiny-skia)
-- [v1.8.1 migration commit history](https://github.com/awfghHJVBKLDHIOWAEFGUH/music_plr/commits/migration/upstream-v1.8.1-tiny-skia)
-- [Release v1.8.1-tiny-skia.1](https://github.com/awfghHJVBKLDHIOWAEFGUH/music_plr/releases/tag/v1.8.1-tiny-skia.1)
+- [TinySkia v1.8.1 migration branch](https://github.com/enderrust/music_plr/tree/migration/upstream-v1.8.1-tiny-skia)
+- [v1.8.1 migration commit history](https://github.com/enderrust/music_plr/commits/migration/upstream-v1.8.1-tiny-skia)
+- [Release v1.8.1-tiny-skia.1](https://github.com/enderrust/music_plr/releases/tag/v1.8.1-tiny-skia.1)
 - [Original GooseMusic project](https://github.com/GooseOb/music_plr)

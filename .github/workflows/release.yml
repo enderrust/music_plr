@@ -251,7 +251,7 @@ jobs:
           import textwrap
 
           tag = os.environ.get("TAG", "")
-          version = tag[1:] if tag.startswith("v") else tag
+          version = (tag[1:] if tag.startswith("v") else tag).split("-")[0]
           changelog = ""
           path = pathlib.Path("CHANGELOG.md")
           if path.exists():
@@ -274,10 +274,10 @@ jobs:
           ## Quick install
 
           ```sh
-          curl -fsSL "https://raw.githubusercontent.com/awfghHJVBKLDHIOWAEFGUH/music_plr/{tag}/scripts/install.sh" | bash
+          curl -fsSL "https://raw.githubusercontent.com/enderrust/music_plr/{tag}/scripts/install.sh" | bash
           ```
 
-          Detects your platform and installs everything. See the [README](https://github.com/awfghHJVBKLDHIOWAEFGUH/music_plr/tree/{tag}#installation) for manual install options.
+          Detects your platform and installs everything. See the [README](https://github.com/enderrust/music_plr/tree/{tag}#installation) for manual install options.
 
           ## Runtime prerequisites
 
