@@ -18,10 +18,11 @@ The v1.8.1 TinySkia migration is on [migration/upstream-v1.8.1-tiny-skia](https:
 - Optional providers (Bandcamp/SoundCloud/Audius/Last.fm/MusicBrainz), custom Subsonic/Jellyfin/S3 servers, the Statistics page, and Genius/NetEase lyrics sit behind Cargo features, all **default on** — fork releases build with default features (full upstream provider set, 30.9 MB binary). `--no-default-features` remains available for a minimal YouTube+local build (24.6 MB) if you want it yourself.
 - `theme.json` rice overrides: full palette, layout scales/sizes, font, transparent window, background image (see [Rice](#rice-themejson) below).
 - Faster startup: no `yt-dlp --version` subprocess at boot and no per-file sniffing of the thumbnail cache.
+- macOS release builds restored: `build-macos` job (aarch64 + x86_64 `.app` tarballs) alongside Linux and Windows.
 
 The v1.8.1 migration updates the renderer configuration, fork updater, release packaging, and documentation. WGPU-only package records were dropped from the lockfile; a few inactive WGPU-named records remain. No WGPU crate is in the active dependency graph.
 
-The release pipeline publishes Linux (`tar.gz`) and Windows (`zip`) assets with SHA-256 sidecars as a GitHub Release built from the `CHANGELOG.md` section for the tagged upstream version. There is no macOS build.
+The release pipeline publishes Linux (`tar.gz`), macOS (`.app` in `tar.gz`, aarch64 + x86_64), and Windows (`zip`) assets with SHA-256 sidecars as a GitHub Release built from the `CHANGELOG.md` section for the tagged upstream version.
 
 ## Memory usage
 
@@ -61,11 +62,11 @@ performance guarantees.
 
 ## Cross-platform compatibility
 
-For v1.8.1, cross-platform compatibility is expected but not confirmed. I have not tested Windows, macOS, or other Linux distributions for this release, so no measured compatibility rate is claimed.
+For v1.8.1, cross-platform compatibility is expected but not confirmed. Windows and macOS builds are produced by CI (macOS compilation verified on GitHub macOS runners for both arches); I have not run them on real Windows/macOS hardware or other Linux distributions for this release, so no measured compatibility rate is claimed.
 
 The renderer change is configuration: Iced's TinySkia feature enabled, the explicit `wgpu` feature removed, and the X11 feature dropped (this fork targets Wayland sessions). On top of upstream v1.8.1 the fork also carries the debloat feature gates, the `theme.json` rice layer, the fork updater, and small playback/startup optimizations (player-client persistence and early exit, smaller thumbnail renditions, no boot-time subprocess probes). The core playback path — yt-dlp streaming into the cache file while symphonia decodes — is upstream's.
 
-Basically, I changed how the interface is drawn and how much of the app ships, not how music plays. The build and runtime checks passed on Linux x86_64. Compatibility on Windows and other Linux distributions is expected, but not confirmed; there is no macOS build.
+Basically, I changed how the interface is drawn and how much of the app ships, not how music plays. The build and runtime checks passed on Linux x86_64. Compatibility on Windows, macOS, and other Linux distributions is expected, but not confirmed on real hardware.
 
 ## Known issue
 
