@@ -44,12 +44,14 @@ jobs:
       - name: Generate .icns with iconutil
         run: |
           mkdir -p /tmp/iconset.iconset
-          # sips cannot rasterize SVG on current macOS; ImageMagick can.
-          for size in 16 32 128 256 512; do
-            magick -background none icons/app-icon.svg -resize "${size}x${size}" "/tmp/iconset.iconset/icon_${size}x${size}.png"
-          done
-          magick -background none icons/app-icon.svg -resize "1024x1024" "/tmp/iconset.iconset/icon_512x512@2x.png"
+          # Neither sips (SVG->PNG refused) nor ImageMagick (not installed)
+          # rasterizes the SVG here; qlmanage does, and sips resizes PNGs.
+          qlmanage -t -s 1024 -o /tmp icons/app-icon.svg >/dev/null
+          cp /tmp/app-icon.svg.png /tmp/iconset.iconset/icon_512x512@2x.png
           cp /tmp/iconset.iconset/icon_512x512@2x.png /tmp/iconset.iconset/icon_512x512.png
+          for size in 16 32 128 256 512; do
+            sips -z $size $size /tmp/iconset.iconset/icon_512x512@2x.png --out "/tmp/iconset.iconset/icon_${size}x${size}.png" >/dev/null
+          done
           iconutil -c icns /tmp/iconset.iconset -o macos/goosemusic.icns
           ls -lh macos/goosemusic.icns
 
