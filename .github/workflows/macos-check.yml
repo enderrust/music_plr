@@ -1,5 +1,5 @@
 # Manual macOS build check (workflow_dispatch only; never part of a release).
-# Builds the fork feature set (--no-default-features) for both Apple targets
+# Builds the release feature set (default features) for the native Apple target
 # on a macOS runner and bundles a .app, to prove/disprove macOS support.
 name: macOS build check
 
@@ -34,7 +34,7 @@ jobs:
           key: ${{ matrix.target }}
 
       - name: Build
-        run: cargo build --release --locked --no-default-features --target ${{ matrix.target }}
+        run: cargo build --release --locked --target ${{ matrix.target }}
 
       - name: Inspect binary
         run: |
