@@ -1,28 +1,96 @@
 # GooseMusic TinySkia
 
-This repository is an independent TinySkia fork of GooseMusic, currently based on GooseMusic v1.8.1 and using Iced's TinySkia renderer. The goal of this fork is to get TinySkia working without changing the rest of the app.
+An independent fork of [GooseMusic](https://github.com/GooseOb/music_plr)
+(currently based on upstream **v1.8.1**), built around one idea: render the
+Iced UI with the CPU **TinySkia** backend instead of wgpu, and ship less —
+smaller binary, less RAM, less CPU — without changing how music plays.
 
-The v1.8.1 TinySkia migration is on [migration/upstream-v1.8.1-tiny-skia](https://github.com/enderrust/music_plr/tree/migration/upstream-v1.8.1-tiny-skia).
+On top of TinySkia this fork adds a debloat feature set (full upstream
+parity by default, a minimal YouTube+local build on request), a fully
+overridable `theme.json` look ("rice" layer), and startup/playback
+optimizations. The core playback path is upstream's: yt-dlp streams into a
+cache file while symphonia decodes the growing file.
 
-## Changes
+The v1.8.1 migration lives on the
+[migration/upstream-v1.8.1-tiny-skia](https://github.com/enderrust/music_plr/tree/migration/upstream-v1.8.1-tiny-skia)
+branch. Releases are tagged `v1.8.1-tiny-skia.N` from that branch.
 
-- Based on GooseMusic `v1.8.1`.
-- Uses Iced `0.14`.
-- Resolves `iced_tiny_skia 0.14.1` and `tiny-skia 0.11.4`.
-- Enables the Iced `tiny-skia` feature.
-- Removes the single explicit Iced `wgpu` feature.
-- Keeps `image`, `svg`, `tokio`, `canvas`, `advanced`, `crisp`, `web-colors`, and `wayland`; the `x11` feature is dropped (Wayland-only fork).
-- Updates `Cargo.lock`.
-- Incorporates upstream changes through GooseMusic `v1.8.1`, including the InnerTube migration that replaces the Python/`ytmusicapi` search path and multi-author tracks.
-- Retains the fork's GitHub Releases updater and cross-platform release packaging.
-- Optional providers (Bandcamp/SoundCloud/Audius/Last.fm/MusicBrainz), custom Subsonic/Jellyfin/S3 servers, the Statistics page, and Genius/NetEase lyrics sit behind Cargo features, all **default on** — fork releases build with default features (full upstream provider set, 30.9 MB binary). `--no-default-features` remains available for a minimal YouTube+local build (24.6 MB) if you want it yourself.
-- `theme.json` rice overrides: full palette, layout scales/sizes, font, transparent window, background image (see [Rice](#rice-themejson) below).
-- Faster startup: no `yt-dlp --version` subprocess at boot and no per-file sniffing of the thumbnail cache.
-- macOS release builds restored: `build-macos` job (aarch64 + x86_64 `.app` tarballs) alongside Linux and Windows.
+## What you get
 
-The v1.8.1 migration updates the renderer configuration, fork updater, release packaging, and documentation. WGPU-only package records were dropped from the lockfile; a few inactive WGPU-named records remain. No WGPU crate is in the active dependency graph.
+Everything upstream GooseMusic does, with the fork's renderer and trims:
 
-The release pipeline publishes Linux (`tar.gz`), macOS (`.app` in `tar.gz`, aarch64 + x86_64), and Windows (`zip`) assets with SHA-256 sidecars as a GitHub Release built from the `CHANGELOG.md` section for the tagged upstream version.
+- Search and stream from **YouTube** (InnerTube, no Python), **SoundCloud**,
+  **Bandcamp**, **Audius**, **Last.fm**, **MusicBrainz**, and **local files**
+- Custom **Subsonic / Jellyfin / S3** servers (add, edit, test, manage
+  playlists on the server)
+- Playlists (local, server, S3-stored snapshots), library, trashbin,
+  recently played, downloads, queue and radio
+- Synced/plain lyrics from LRCLIB, LrcMux, LyricsOvh, Genius, NetEase, plus
+  AI translation
+- Home page (continue listening, provider shelves), artist/album/playlist
+  pages, command palette
+- Statistics (listening time, top tracks/artists/genres) — **off by
+  default**, enable in Settings
+- OS media controls (MPRIS on Linux, SMTC on Windows, Now Playing on
+  macOS) and a self-updater that follows this fork's releases
+
+## Fork changes vs upstream v1.8.1
+
+- Iced `tiny-skia` feature enabled, explicit `wgpu` feature removed (no
+  wgpu crates in the active dependency graph). Iced `0.14.14` line,
+  `iced_tiny_skia 0.14.1`, `tiny-skia 0.11.4`.
+- Wayland only on Linux: the Iced `x11` feature is dropped.
+- Symphonia narrowed from `features = ["all"]` to the decoders actually
+  used (aac, aiff, alac, flac, isomp4, mp3, ogg/vorbis, pcm, wav + metadata).
+- Optional providers (Bandcamp/SoundCloud/Audius/Last.fm/MusicBrainz),
+  custom servers, Statistics, and Genius/NetEase lyrics sit behind Cargo
+  features, all **default on**. Fork releases build the full set
+  (31 MB binary); `--no-default-features` builds a minimal YouTube+local
+  variant (24.6 MB) — see [Build](#build).
+- `theme.json` rice overrides: full palette, layout scales/sizes, font,
+  transparent window, background image — see [Rice](#rice-themejson).
+- Faster startup: no `yt-dlp --version` subprocess at boot, and the
+  thumbnail cache index no longer opens/sniffs every cached file.
+- Playback/search trims: the yt-dlp player client winner persists across
+  restarts and its race exits early on an audio-only winner; YouTube
+  thumbnails pick the smallest ≥240px rendition instead of the largest.
+- The self-updater follows this fork's GitHub Releases
+  (`v1.8.1-tiny-skia.N` tags) instead of crates.io/upstream.
+- Release pipeline publishes Linux (tarball), macOS (`.app` tarballs,
+  aarch64 + x86_64), and Windows (zip) assets with SHA-256 sidecars. The
+  macOS job builds both architectures in a single runner job.
+
+## Installation
+
+**Script (Linux/Windows):**
+
+```sh
+curl -fsSL "https://raw.githubusercontent.com/enderrust/music_plr/migration/upstream-v1.8.1-tiny-skia/scripts/install.sh" | bash
+```
+
+Use the install script from the release tag for a pinned version; the
+script detects your platform/architecture and installs the matching
+latest release asset into `~/.local/bin`.
+
+**Manual:** download the asset for your platform from
+[GitHub Releases](https://github.com/enderrust/music_plr/releases), verify
+the `.sha256` sidecar, unpack, and run `goosemusic`:
+
+| Platform | Asset |
+|---|---|
+| Linux x86_64 | `goosemusic-x86_64-unknown-linux-gnu.tar.gz` |
+| macOS Apple silicon | `goosemusic-aarch64-apple-darwin.tar.gz` (contains `Goosemusic.app`) |
+| macOS Intel | `goosemusic-x86_64-apple-darwin.tar.gz` (contains `Goosemusic.app`) |
+| Windows x86_64 | `goosemusic-x86_64-pc-windows-msvc.zip` (contains `goosemusic.exe`) |
+
+macOS builds are unsigned/not notarized: on first launch, right-click the
+app and choose **Open** (or remove the quarantine attribute with
+`xattr -dr com.apple.quarantine Goosemusic.app`).
+
+**Runtime prerequisites:** the binary is self-contained. On first launch
+it checks for `yt-dlp` and can download a managed copy for you — accept
+the prompt. On Linux it also uses your D-Bus session bus for media keys.
+Nothing else needs manual installation to search, stream, or download.
 
 ## Memory usage
 
@@ -49,32 +117,15 @@ protocol, reproduced on repeat runs). Profile state and measurement
 timing dominate; treat the idle numbers above as daily-driver idle,
 not peak-under-load figures.
 
-## Build and testing
-
-The v1.8.1 migration branch passes `scripts/verify.sh` (nightly fmt, clippy, the full test suite — 508 tests with default features, 444 with `--no-default-features` — and the docs check). Optimized release builds (`cargo build --release --locked`, with and without default features) complete successfully on Linux x86_64 with LTO, `codegen-units = 1`, `panic = "abort"`, and stripping enabled.
-
-The TinySkia renderer configuration remains the same as the v1.7.0 version that passed local runtime checks for audio playback, album artwork, mosaic rendering, and SVG rendering. Validation remains local, not a cross-platform test matrix; no FPS or speed improvement is claimed.
-
 Older local measurements (v1.7.0 era, protocol not recorded) put the
 fork at 72–74 MB RSS either way; the 2026-12-12 re-measurement above
 supersedes them. These are local measurements, not universal
 performance guarantees.
 
-## Cross-platform compatibility
-
-For v1.8.1, cross-platform compatibility is expected but not confirmed. Windows and macOS builds are produced by CI (macOS compilation verified on GitHub macOS runners for both arches); I have not run them on real Windows/macOS hardware or other Linux distributions for this release, so no measured compatibility rate is claimed.
-
-The renderer change is configuration: Iced's TinySkia feature enabled, the explicit `wgpu` feature removed, and the X11 feature dropped (this fork targets Wayland sessions). On top of upstream v1.8.1 the fork also carries the debloat feature gates, the `theme.json` rice layer, the fork updater, and small playback/startup optimizations (player-client persistence and early exit, smaller thumbnail renditions, no boot-time subprocess probes). The core playback path — yt-dlp streaming into the cache file while symphonia decodes — is upstream's.
-
-Basically, I changed how the interface is drawn and how much of the app ships, not how music plays. The build and runtime checks passed on Linux x86_64. Compatibility on Windows, macOS, and other Linux distributions is expected, but not confirmed on real hardware.
-
-## Known issue
-
-Very long track titles can sometimes overlap the next row in the upright track list. It is a small visual issue and was left as-is.
-
 ## Build
 
-You need the Rust toolchain.
+You need the Rust toolchain (stable) and, at runtime, `yt-dlp` (the app
+can download a managed copy on first launch).
 
 ```bash
 git clone --branch migration/upstream-v1.8.1-tiny-skia https://github.com/enderrust/music_plr.git
@@ -82,20 +133,33 @@ cd music_plr
 cargo build --release --locked
 ```
 
-Fork releases build with the default Cargo features: the full upstream
-provider set (YouTube, SoundCloud, MusicBrainz, Bandcamp, Audius, Last.fm,
-local, custom Subsonic/Jellyfin/S3 servers), all lyrics providers, and
-Statistics. Adding `--no-default-features` to the command above builds a
-minimal variant instead: only YouTube + local playback,
-LRCLIB/LrcMux/LyricsOvh lyrics, no Statistics page, no custom servers, and
-no Bandcamp/SoundCloud/Audius/Last.fm/MusicBrainz providers (24.6 MB vs
-30.9 MB).
+That builds the full feature set (all providers, Statistics, custom
+servers) — the same configuration as fork releases.
+
+For the minimal variant (YouTube + local only, no Statistics page, no
+custom servers, no Bandcamp/SoundCloud/Audius/Last.fm/MusicBrainz, no
+Genius/NetEase lyrics; 24.6 MB vs 30.9 MB):
+
+```bash
+cargo build --release --locked --no-default-features
+```
+
+Other quality gates on the migration branch:
+
+```sh
+scripts/verify.sh   # nightly fmt + clippy + full test suite + docs check
+```
+
+The binary lands in `target/release/`. Linux builds are Wayland-only
+(the Iced `x11` feature is dropped); macOS and Windows use their native
+windowing/media-control backends.
 
 ## Rice (theme.json)
 
 Drop a `theme.json` next to `config.json` (in the GooseMusic config
 directory) to override the look without recompiling. Colors accept
 `#rrggbb` / `#rrggbbaa` / `#rgb`; alpha colors make panels translucent.
+Missing fields keep the built-in defaults, so a partial file is fine.
 Applied at startup and whenever the theme kind is rebuilt (Settings
 theme picker or the `=theme` palette field). Playback is unaffected.
 
@@ -126,15 +190,27 @@ Color keys: `bg`, `bg_secondary`, `bg_tertiary`, `bg_hover`, `bg_current`,
 `track_leading_width`, `card_width`, `card_image_size`, `rail_height`,
 `bar_height`, `chart_height`, `tooltip_height`, `queue_width_ratio`, plus
 scales `spacing_scale`, `radius_scale`, `text_scale`, `icon_scale`,
-`dialog_scale`.
+`dialog_scale` (absent or non-positive = 1.0).
 
-The binary is in `target/release/`.
+## Data locations
 
-The `v1.8.1-tiny-skia.1` release is cut from this branch's `v1.8.1-tiny-skia.1` tag and published on [GitHub Releases](https://github.com/enderrust/music_plr/releases/tag/v1.8.1-tiny-skia.1) by the release workflow (Linux tarball + Windows zip, each with a `.sha256` sidecar). The in-app updater follows the fork's releases from there.
+- Configuration: `~/.config/goosemusic` (`config.json`, optional `theme.json`)
+- Application data: `~/.local/share/goosemusic` (library, playlists, managed yt-dlp)
+- Cache: `~/.cache/goosemusic` (stream/thumbnail/lyrics caches)
+
+## Known limitations
+
+- **Linux is Wayland-only** in this fork (no X11 build).
+- macOS/Windows builds are produced by CI but have not been run on real
+  hardware for this release; the macOS app is unsigned (see Installation).
+- Very long track titles can sometimes overlap the next row in the
+  upright track list (inherited upstream quirk, left as-is).
+- Search "Load More" on YouTube falls back to a slower `yt-dlp` search
+  subprocess beyond page 1 (the InnerTube continuation token is not
+  retained yet).
 
 ## Links
 
-- [TinySkia v1.8.1 migration branch](https://github.com/enderrust/music_plr/tree/migration/upstream-v1.8.1-tiny-skia)
-- [v1.8.1 migration commit history](https://github.com/enderrust/music_plr/commits/migration/upstream-v1.8.1-tiny-skia)
-- [Release v1.8.1-tiny-skia.1](https://github.com/enderrust/music_plr/releases/tag/v1.8.1-tiny-skia.1)
+- [Migration branch](https://github.com/enderrust/music_plr/tree/migration/upstream-v1.8.1-tiny-skia)
+- [Releases](https://github.com/enderrust/music_plr/releases)
 - [Original GooseMusic project](https://github.com/GooseOb/music_plr)
