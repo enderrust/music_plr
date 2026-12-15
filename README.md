@@ -15,7 +15,7 @@ The v1.8.1 TinySkia migration is on [migration/upstream-v1.8.1-tiny-skia](https:
 - Updates `Cargo.lock`.
 - Incorporates upstream changes through GooseMusic `v1.8.1`, including the InnerTube migration that replaces the Python/`ytmusicapi` search path and multi-author tracks.
 - Retains the fork's GitHub Releases updater and cross-platform release packaging.
-- Optional providers (Bandcamp/SoundCloud/Audius/Last.fm/MusicBrainz), custom Subsonic/Jellyfin/S3 servers, the Statistics page, and Genius/NetEase lyrics sit behind Cargo features (default on = upstream parity); fork releases build with `--no-default-features` (YouTube + local only), cutting the release binary from 30.9 MB to 24.6 MB.
+- Optional providers (Bandcamp/SoundCloud/Audius/Last.fm/MusicBrainz), custom Subsonic/Jellyfin/S3 servers, the Statistics page, and Genius/NetEase lyrics sit behind Cargo features, all **default on** — fork releases build with default features (full upstream provider set, 30.9 MB binary). `--no-default-features` remains available for a minimal YouTube+local build (24.6 MB) if you want it yourself.
 - `theme.json` rice overrides: full palette, layout scales/sizes, font, transparent window, background image (see [Rice](#rice-themejson) below).
 - Faster startup: no `yt-dlp --version` subprocess at boot and no per-file sniffing of the thumbnail cache.
 
@@ -78,14 +78,17 @@ You need the Rust toolchain.
 ```bash
 git clone --branch migration/upstream-v1.8.1-tiny-skia https://github.com/enderrust/music_plr.git
 cd music_plr
-cargo build --release --locked --no-default-features
+cargo build --release --locked
 ```
 
-Fork releases build with `--no-default-features`: only YouTube + local
-playback, LRCLIB/LrcMux/LyricsOvh lyrics, no Statistics page, no custom
-(Subsonic/Jellyfin/S3) servers, and no Bandcamp/SoundCloud/Audius/Last.fm/
-MusicBrainz providers. Plain `cargo build --release --locked` re-enables
-everything (upstream parity) via the default Cargo features.
+Fork releases build with the default Cargo features: the full upstream
+provider set (YouTube, SoundCloud, MusicBrainz, Bandcamp, Audius, Last.fm,
+local, custom Subsonic/Jellyfin/S3 servers), all lyrics providers, and
+Statistics. Adding `--no-default-features` to the command above builds a
+minimal variant instead: only YouTube + local playback,
+LRCLIB/LrcMux/LyricsOvh lyrics, no Statistics page, no custom servers, and
+no Bandcamp/SoundCloud/Audius/Last.fm/MusicBrainz providers (24.6 MB vs
+30.9 MB).
 
 ## Rice (theme.json)
 
