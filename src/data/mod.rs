@@ -128,12 +128,11 @@ fn push_recent(list: &mut Vec<String>, item: String, max: usize) -> bool {
 }
 
 /// Write `value` to `path` as pretty JSON, creating the parent directory.
-/// Only compiled for real saves: `JsonStore::save` is a no-op under `cfg(test)`
-/// so tests never touch the real user directories.
-#[cfg(not(test))]
+/// `JsonStore::save` is a no-op under `cfg(test)` so tests never touch the real
+/// user directories, but this helper stays callable from tests.
 fn write_json<T: Serialize>(path: &std::path::Path, value: &T) {
     if let Some(dir) = path.parent() {
-        if let Err(e) = std::fs::create_dir_all(dir) {
+        if let Err(e) = create_private_dir(dir) {
             tracing::warn!("Failed to create {}: {e}", dir.display());
             return;
         }
@@ -143,12 +142,102 @@ fn write_json<T: Serialize>(path: &std::path::Path, value: &T) {
         return;
     };
     let tmp = path.with_extension("tmp");
-    if let Err(e) = std::fs::write(&tmp, s) {
+    if let Err(e) = write_private_file(&tmp, s.as_bytes()) {
         tracing::warn!("Failed to write {}: {e}", tmp.display());
         return;
     }
     if let Err(e) = std::fs::rename(&tmp, path) {
         tracing::warn!("Failed to rename {}: {e}", tmp.display());
         let _ = std::fs::remove_file(&tmp);
+        return;
+    }
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        if let Err(e) = std::fs::set_permissions(path, std::fs::Permissions::from_mode(0o600)) {
+            tracing::warn!("Failed to restrict {}: {e}", path.display());
+        }
+    }
+    if let Some(dir) = path.parent() {
+        if let Err(e) = std::fs::File::open(dir).and_then(|d| d.sync_all()) {
+            tracing::warn!("Failed to sync {}: {e}", dir.display());
+        }
+    }
+}
+
+#[cfg(unix)]
+fn create_private_dir(dir: &std::path::Path) -> std::io::Result<()> {
+    use std::os::unix::fs::DirBuilderExt;
+    std::fs::DirBuilder::new()
+        .recursive(true)
+        .mode(0o700)
+        .create(dir)
+}
+
+#[cfg(not(unix))]
+fn create_private_dir(dir: &std::path::Path) -> std::io::Result<()> {
+    std::fs::create_dir_all(dir)
+}
+
+#[cfg(unix)]
+fn write_private_file(path: &std::path::Path, bytes: &[u8]) -> std::io::Result<()> {
+    use std::{
+        io::Write,
+        os::unix::fs::{OpenOptionsExt, PermissionsExt},
+    };
+    let mut file = std::fs::OpenOptions::new()
+        .write(true)
+        .create(true)
+        .truncate(true)
+        .mode(0o600)
+        .open(path)?;
+    file.set_permissions(std::fs::Permissions::from_mode(0o600))?;
+    file.write_all(bytes)?;
+    file.sync_all()
+}
+
+#[cfg(not(unix))]
+fn write_private_file(path: &std::path::Path, bytes: &[u8]) -> std::io::Result<()> {
+    std::fs::write(path, bytes)
+}
+
+#[cfg(all(test, unix))]
+mod tests {
+    use std::os::unix::fs::PermissionsExt;
+
+    use super::*;
+
+    #[derive(Serialize, serde::Deserialize, Default)]
+    struct Probe {
+        value: u32,
+    }
+
+    impl JsonStore for Probe {
+        const FILE: &'static str = "probe.json";
+    }
+
+    fn mode(path: &std::path::Path) -> u32 {
+        std::fs::metadata(path).unwrap().permissions().mode() & 0o777
+    }
+
+    #[test]
+    fn write_json_keeps_file_and_dir_private() {
+        let root = std::env::temp_dir().join(format!(
+            "goosemusic-perm-{}-{:?}",
+            std::process::id(),
+            std::thread::current().id()
+        ));
+        let _ = std::fs::remove_dir_all(&root);
+        let dir = root.join("store");
+        let path = dir.join(Probe::FILE);
+
+        write_json(&path, &Probe { value: 7 });
+
+        assert_eq!(mode(&path), 0o600);
+        assert_eq!(mode(&dir), 0o700);
+        let loaded: Probe = serde_json::from_str(&std::fs::read_to_string(&path).unwrap()).unwrap();
+        assert_eq!(loaded.value, 7);
+
+        let _ = std::fs::remove_dir_all(&root);
     }
 }
