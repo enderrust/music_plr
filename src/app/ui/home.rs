@@ -38,6 +38,7 @@ use crate::{
 };
 
 const QUICK_PICK_ROWS: usize = 8;
+const RAIL_CARDS: usize = 30;
 
 pub(super) fn view_home(player: &MusicPlayer, pane: PaneId) -> Element<'_, Message, AppTheme> {
     let dir = player.strings.direction;
@@ -264,6 +265,7 @@ fn playlists_rail(player: &MusicPlayer, pane: PaneId) -> Option<Element<'_, Mess
         .playlists
         .playlists
         .iter()
+        .take(RAIL_CARDS)
         .enumerate()
         .map(|(index, playlist)| {
             let cover = playlist
@@ -309,25 +311,21 @@ fn library_rail(player: &MusicPlayer, pane: PaneId) -> Option<Element<'_, Messag
 }
 
 fn downloads_rail(player: &MusicPlayer, pane: PaneId) -> Option<Element<'_, Message, AppTheme>> {
-    let downloaded = player.download_registry.tracks();
+    let downloaded = player.download_registry.tracks_limited(20);
     if downloaded.is_empty() {
         return None;
     }
-    let cards = downloaded
-        .into_iter()
-        .take(20)
-        .enumerate()
-        .map(|(index, track)| {
-            track_tile(
-                player,
-                track,
-                Message::PlayHomeTrack {
-                    pane,
-                    source: HomeTrackSource::Downloads,
-                    index,
-                },
-            )
-        });
+    let cards = downloaded.into_iter().enumerate().map(|(index, track)| {
+        track_tile(
+            player,
+            track,
+            Message::PlayHomeTrack {
+                pane,
+                source: HomeTrackSource::Downloads,
+                index,
+            },
+        )
+    });
     Some(rail(
         pane,
         HomeRailId::Downloads,
@@ -384,6 +382,7 @@ fn section_rail<'a>(
     let cards: Vec<Element<'a, Message, AppTheme>> = match section.data.as_ref() {
         HomeSectionData::Tracks(tracks) => tracks
             .iter()
+            .take(RAIL_CARDS)
             .enumerate()
             .map(|(track_index, track)| {
                 track_tile(
@@ -399,6 +398,7 @@ fn section_rail<'a>(
             .collect(),
         HomeSectionData::Cards(cards) => cards
             .iter()
+            .take(RAIL_CARDS)
             .map(|card| card_rail_tile(player, pane, rail_id, card))
             .collect(),
     };

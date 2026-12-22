@@ -119,14 +119,33 @@ impl DownloadRegistry {
     /// indices are built from this order, so drawing and playing agree; the
     /// Downloads view keeps it too, so both list the same thing the same way.
     pub fn tracks(&self) -> Vec<&Track> {
+        self.tracks_limited(usize::MAX)
+    }
+
+    /// The newest `limit` tracks in [`tracks`](Self::tracks) order. Partitions
+    /// instead of sorting the whole registry, so a rail that shows a handful
+    /// does not pay for every download.
+    pub fn tracks_limited(&self, limit: usize) -> Vec<&Track> {
+        if limit == 0 {
+            return Vec::new();
+        }
         let mut entries: Vec<(&String, &DownloadEntry)> = self.entries.iter().collect();
-        entries.sort_by(|(a_key, a), (b_key, b)| {
-            b.registered_at
-                .cmp(&a.registered_at)
-                .then_with(|| a_key.cmp(b_key))
-        });
+        if entries.len() > limit {
+            entries.select_nth_unstable_by(limit, newest_first);
+            entries.truncate(limit);
+        }
+        entries.sort_by(newest_first);
         entries.into_iter().map(|(_, entry)| &entry.track).collect()
     }
+}
+
+fn newest_first(
+    a: &(&String, &DownloadEntry),
+    b: &(&String, &DownloadEntry),
+) -> std::cmp::Ordering {
+    b.1.registered_at
+        .cmp(&a.1.registered_at)
+        .then_with(|| a.0.cmp(b.0))
 }
 
 #[cfg(test)]
@@ -154,6 +173,40 @@ mod tests {
         let registry = legacy.into_registry();
         let entry = registry.entries.get("youtube:").unwrap();
         assert_eq!(entry.registered_at, 7);
+    }
+
+    fn registry_with(times: &[(&str, u64)]) -> DownloadRegistry {
+        let entries = times
+            .iter()
+            .map(|&(key, registered_at)| {
+                (
+                    key.to_string(),
+                    DownloadEntry {
+                        track: Track {
+                            title: key.to_string(),
+                            ..Track::default()
+                        },
+                        registered_at,
+                    },
+                )
+            })
+            .collect();
+        DownloadRegistry { entries }
+    }
+
+    #[test]
+    fn limited_tracks_are_the_prefix_of_the_full_order() {
+        let registry = registry_with(&[("b", 10), ("a", 10), ("c", 30), ("d", 0), ("e", 20)]);
+        let all: Vec<&str> = registry.tracks().iter().map(|t| t.title.as_str()).collect();
+        assert_eq!(all, vec!["c", "e", "a", "b", "d"]);
+        for limit in 0..=all.len() + 2 {
+            let limited: Vec<&str> = registry
+                .tracks_limited(limit)
+                .iter()
+                .map(|t| t.title.as_str())
+                .collect();
+            assert_eq!(limited.as_slice(), &all[..limit.min(all.len())]);
+        }
     }
 
     #[test]

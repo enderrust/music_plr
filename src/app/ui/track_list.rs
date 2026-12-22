@@ -1,3 +1,5 @@
+use std::borrow::Cow;
+
 use iced::{
     alignment,
     widget::{scrollable, text, Button, Column, Container, Id, MouseArea, Row, Space},
@@ -159,7 +161,7 @@ fn view_track_row_inner<'a>(
         .current()
         .is_some_and(|t| t.same_identity(track));
     let is_match = player.is_track_list_match(pos);
-    let trashed = player.is_trashed(track);
+    let trashed = !player.trashbin.tracks.is_empty() && player.is_trashed(track);
     let is_interacting = is_hovered || is_dragging;
 
     let row_bg = {
@@ -222,7 +224,7 @@ pub(super) fn track_row_layout<'a>(
     pos: TrackPos,
     show_album: bool,
 ) -> Row<'a, Message, AppTheme> {
-    let trashed = player.is_trashed(track);
+    let trashed = !player.trashbin.tracks.is_empty() && player.is_trashed(track);
     track_row_layout_inner(leading, track, player, pos, show_album, false, trashed)
 }
 
@@ -243,10 +245,12 @@ fn track_row_layout_inner<'a>(
         player.session.focused
     };
     let thumb = player.thumbnail_index.get(track.source, track.primary_id());
-    let is_downloaded = player.download_registry.contains(&track.cache_key());
-    let is_cached = player
-        .stream_cache
-        .index_contains(track.source, track.primary_id());
+    let cache_key = track.cache_key();
+    let is_downloaded = player.download_registry.contains(&cache_key);
+    let is_cached = !is_downloaded
+        && player
+            .stream_cache
+            .index_contains(track.source, track.primary_id());
 
     let album_button = show_album.then(|| track.album()).flatten().map(
         |album| -> Element<'a, Message, AppTheme> {
@@ -292,6 +296,11 @@ fn track_row_layout_inner<'a>(
 
     // Unknown durations (0) render blank rather than "--:--".
     let duration = track.duration();
+    let duration_text = if duration > 0 {
+        crate::util::format_duration(duration)
+    } else {
+        Cow::Borrowed("")
+    };
 
     let trailing_children = album_button
         .into_iter()
@@ -304,11 +313,10 @@ fn track_row_layout_inner<'a>(
                 .on_press(Message::ToggleTrackLike(pos))
                 .into(),
             Container::new(
-                text(if duration > 0 {
-                    crate::util::format_duration(duration).into_owned()
-                } else {
-                    String::new()
-                })
+                match duration_text {
+                    Cow::Borrowed(s) => text(s),
+                    Cow::Owned(s) => text(s),
+                }
                 .size(theme::text_size_sm())
                 .style(fg_secondary()),
             )
