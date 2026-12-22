@@ -683,7 +683,7 @@ pub fn fetch_artist_page(
                         "artist.gettopalbums",
                         &[("artist", id), ("limit", "10"), ("autocorrect", "1")],
                     )
-                    .map(|top| {
+                    .map_or_default(|top| {
                         collect(&["topalbums", "album"], &top)
                             .iter()
                             .map(|a| {
@@ -699,7 +699,6 @@ pub fn fetch_artist_page(
                             })
                             .collect::<Vec<_>>()
                     })
-                    .unwrap_or_default()
                 })
             })
             .map(|h| h.join().unwrap_or_default());
@@ -717,13 +716,12 @@ pub fn fetch_artist_page(
 #[allow(clippy::unnecessary_wraps)]
 pub fn resolve_artist_id(name: &str) -> Result<Option<String>> {
     let found = get("artist.search", &[("artist", name), ("limit", "1")])
-        .map(|v| {
+        .map_or_default(|v| {
             collect(&["results", "artistmatches", "artist"], &v)
                 .iter()
                 .next()
                 .map(|a| str_field(a, "name"))
         })
-        .unwrap_or_default()
         .filter(|n| !n.is_empty());
     Ok(found)
 }
@@ -734,13 +732,12 @@ pub fn resolve_id(track: &Track) -> Result<Option<Track>> {
         "track.search",
         &[("track", &track.search_query()), ("limit", "1")],
     )
-    .map(|v| {
+    .map_or_default(|v| {
         collect(&["results", "trackmatches", "track"], &v)
             .iter()
             .next()
             .map(track_from_search)
-    })
-    .unwrap_or_default();
+    });
     Ok(found.map(|mut track| {
         enrich_tracks(std::slice::from_mut(&mut track));
         track
@@ -793,8 +790,7 @@ pub fn radio_artist(id: &str) -> Result<Vec<Track>> {
     let info = get("artist.getinfo", &[("artist", id), ("autocorrect", "1")])?;
     let similar: Vec<String> = info
         .get("artist")
-        .map(|a| collect(&["similar", "artist"], a))
-        .unwrap_or_default()
+        .map_or_default(|a| collect(&["similar", "artist"], a))
         .iter()
         .take(3)
         .map(|a| str_field(a, "name"))
@@ -809,7 +805,7 @@ pub fn radio_artist(id: &str) -> Result<Vec<Track>> {
                         "artist.gettoptracks",
                         &[("artist", name), ("limit", "7"), ("autocorrect", "1")],
                     )
-                    .map(|top| {
+                    .map_or_default(|top| {
                         collect(&["toptracks", "track"], &top)
                             .iter()
                             .take(7)
@@ -834,7 +830,6 @@ pub fn radio_artist(id: &str) -> Result<Vec<Track>> {
                             })
                             .collect::<Vec<_>>()
                     })
-                    .unwrap_or_default()
                 })
             })
             .collect::<Vec<_>>()

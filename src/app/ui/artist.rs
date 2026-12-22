@@ -131,16 +131,13 @@ fn header<'a>(
         .get(header_provider.unwrap_or_default(), &header_thumb_key(id));
     let image = thumbnail(theme::page_thumbnail_size(), thumb);
 
-    let stats_line = header
-        .as_ref()
-        .map(|h| {
-            h.stats
-                .iter()
-                .map(|(label, value)| format!("{label}: {value}"))
-                .collect::<Vec<_>>()
-                .join("  \u{00b7}  ")
-        })
-        .unwrap_or_default();
+    let stats_line = header.as_ref().map_or_default(|h| {
+        h.stats
+            .iter()
+            .map(|(label, value)| format!("{label}: {value}"))
+            .collect::<Vec<_>>()
+            .join("  \u{00b7}  ")
+    });
 
     let info = [
         text(name).size(theme::text_size_xl()).into(),

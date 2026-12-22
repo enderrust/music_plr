@@ -506,19 +506,14 @@ impl MusicPlayer {
     }
 
     pub fn save_custom_lyrics(&mut self, pane: PaneId) -> Task<Message> {
-        let (text, name, track_id, edited) = self
-            .pane(pane)
-            .lyrics
-            .as_ref()
-            .map(|s| {
-                (
-                    s.edit_content.text(),
-                    s.edit_name.trim().to_string(),
-                    s.track_id.clone(),
-                    s.editing_custom_name.clone(),
-                )
-            })
-            .unwrap_or_default();
+        let (text, name, track_id, edited) = self.pane(pane).lyrics.as_ref().map_or_default(|s| {
+            (
+                s.edit_content.text(),
+                s.edit_name.trim().to_string(),
+                s.track_id.clone(),
+                s.editing_custom_name.clone(),
+            )
+        });
         if name.is_empty() {
             self.notify_error(self.strings.lyrics_name_empty);
             return Task::none();
@@ -553,20 +548,14 @@ impl MusicPlayer {
     }
 
     pub fn delete_custom_lyrics(&mut self, pane: PaneId) {
-        let (Some(track_id), Some(target)) = self
-            .pane(pane)
-            .lyrics
-            .as_ref()
-            .map(|s| {
-                (
-                    s.track_id.clone(),
-                    s.editing_custom_name
-                        .clone()
-                        .or_else(|| s.selected_custom.clone()),
-                )
-            })
-            .unwrap_or_default()
-        else {
+        let (Some(track_id), Some(target)) = self.pane(pane).lyrics.as_ref().map_or_default(|s| {
+            (
+                s.track_id.clone(),
+                s.editing_custom_name
+                    .clone()
+                    .or_else(|| s.selected_custom.clone()),
+            )
+        }) else {
             return;
         };
         if self.lyrics_cache.remove_custom(&track_id, &target) {
