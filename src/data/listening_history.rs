@@ -62,13 +62,17 @@ pub struct ListeningHistory {
     revision: u64,
 }
 
+const MAX_RECORDS: usize = 20_000;
+const TRIM_BATCH: usize = 512;
+
 impl ListeningHistory {
     pub fn revision(&self) -> u64 {
         self.revision
     }
 
     pub fn append(&mut self, record: PlayRecord) {
-        self.records.insert(0, record);
+        self.records.push(record);
+        self.trim_after_append();
         self.revision = self.revision.wrapping_add(1);
     }
 
@@ -76,11 +80,30 @@ impl ListeningHistory {
         self.records.clear();
         self.revision = self.revision.wrapping_add(1);
     }
+
+    fn trim_after_append(&mut self) {
+        if self.records.len() > MAX_RECORDS {
+            let excess = (self.records.len() - MAX_RECORDS).max(TRIM_BATCH);
+            self.records.drain(..excess);
+        }
+    }
+
+    fn trim_to_cap(&mut self) {
+        let excess = self.records.len().saturating_sub(MAX_RECORDS);
+        if excess > 0 {
+            self.records.drain(..excess);
+        }
+    }
 }
 
 impl super::JsonStore for ListeningHistory {
     const FILE: &'static str = "listening_history.json";
     const LOCATION: super::StoreLocation = super::StoreLocation::Data;
+
+    fn after_load(&mut self) {
+        self.records.sort_by_key(|record| record.started_at);
+        self.trim_to_cap();
+    }
 
     #[cfg(test)]
     fn load() -> Self {
@@ -148,5 +171,53 @@ mod tests {
         history.clear();
         assert_eq!(history.revision(), revision + 2);
         assert!(history.records.is_empty());
+    }
+
+    #[test]
+    fn history_keeps_only_the_newest_records() {
+        let mut history = ListeningHistory::default();
+        for i in 0..MAX_RECORDS as u64 + 5 {
+            history.append(PlayRecord::from_track(&Track::default(), i));
+        }
+
+        assert!(history.records.len() <= MAX_RECORDS);
+        assert_eq!(
+            history.records.first().unwrap().started_at,
+            TRIM_BATCH as u64
+        );
+        assert_eq!(
+            history.records.last().unwrap().started_at,
+            MAX_RECORDS as u64 + 4
+        );
+        assert!(history
+            .records
+            .windows(2)
+            .all(|pair| pair[0].started_at <= pair[1].started_at));
+    }
+
+    #[test]
+    fn loading_orders_legacy_newest_first_history_and_caps_it() {
+        use crate::data::JsonStore;
+
+        let mut history = ListeningHistory {
+            records: (0..MAX_RECORDS as u64 + 3)
+                .rev()
+                .map(|i| PlayRecord::from_track(&Track::default(), i))
+                .collect(),
+            ..ListeningHistory::default()
+        };
+
+        history.after_load();
+
+        assert_eq!(history.records.len(), MAX_RECORDS);
+        assert_eq!(history.records.first().unwrap().started_at, 3);
+        assert_eq!(
+            history.records.last().unwrap().started_at,
+            MAX_RECORDS as u64 + 2
+        );
+        assert!(history
+            .records
+            .windows(2)
+            .all(|pair| pair[0].started_at <= pair[1].started_at));
     }
 }
