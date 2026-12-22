@@ -1,0 +1,62 @@
+# The project's own gate (see scripts/verify.sh) on every push and PR:
+# format, lint, test, minimal-feature build, then the docs check.
+# Without this, a failing test or lint can be merged and released.
+name: CI
+
+on:
+  push:
+  pull_request:
+
+# A newer push to the same branch/PR supersedes the older run.
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    name: Verify
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Install system dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y \
+            libgtk-3-dev \
+            libasound2-dev \
+            libwayland-dev \
+            libxkbcommon-dev \
+            libx11-dev \
+            libxrandr-dev
+
+      - name: Set up Rust toolchain
+        uses: dtolnay/rust-toolchain@stable
+
+      # rustfmt.toml uses unstable options, so formatting runs on nightly.
+      # Installed alongside stable (which stays the default) rather than
+      # through a second dtolnay step, so clippy/test keep running on stable.
+      - name: Install nightly rustfmt
+        run: rustup toolchain install nightly --profile minimal --component rustfmt
+
+      - name: Cache cargo
+        uses: Swatinem/rust-cache@v2
+
+      - name: Format
+        run: cargo +nightly fmt --check
+
+      - name: Clippy
+        run: cargo clippy --all-targets -- -D warnings
+
+      - name: Test
+        run: cargo test --locked
+
+      # The minimal feature set must keep compiling.
+      - name: Check minimal features
+        run: cargo check --locked --no-default-features
+
+      - name: Check docs
+        run: bash scripts/check-docs.sh
