@@ -59,8 +59,7 @@ fn block_on<T>(
 fn stream_url(client: &Client, id: &str) -> String {
     client
         .stream_url(id, &StreamOptions::new())
-        .map(|url| url.to_string())
-        .unwrap_or_default()
+        .map_or_default(|url| url.to_string())
 }
 
 fn cover_url(client: &Client, cover_art: Option<&str>) -> String {
@@ -70,8 +69,7 @@ fn cover_url(client: &Client, cover_art: Option<&str>) -> String {
 fn cover_url_sized(client: &Client, cover_art: Option<&str>, size: i32) -> String {
     cover_art
         .and_then(|id| client.cover_art_url(id, Some(size)).ok())
-        .map(|url| url.to_string())
-        .unwrap_or_default()
+        .map_or_default(|url| url.to_string())
 }
 
 fn child_artists(child: &opensubsonic::data::Child) -> (Vec<String>, Vec<String>) {
@@ -139,8 +137,7 @@ fn artist_card(
         artist.name.clone(),
         artist
             .album_count
-            .map(|count| format!("{count} albums"))
-            .unwrap_or_default(),
+            .map_or_default(|count| format!("{count} albums")),
         cover_url(client, artist.cover_art.as_deref()),
         "",
     )
@@ -269,8 +266,7 @@ fn playlist_card(
         playlist.name.clone(),
         playlist
             .song_count
-            .map(|count| format!("{count} songs"))
-            .unwrap_or_default(),
+            .map_or_default(|count| format!("{count} songs")),
         cover_url(client, playlist.cover_art.as_deref()),
         "",
     )
@@ -419,7 +415,7 @@ pub fn browse(
             let album = block_on(client.get_album(id))?;
             let meta = AlbumMeta {
                 badge: "Album".to_string(),
-                date: album.year.map(|year| year.to_string()).unwrap_or_default(),
+                date: album.year.map_or_default(|year| year.to_string()),
                 thumbnail: cover_url(&client, album.cover_art.as_deref()),
             };
             let tracks = album
@@ -628,7 +624,7 @@ pub fn download(
         .stream_url(id, &StreamOptions::new().format("mp3"))
         .map(|url| url.to_string())
         .context("Subsonic track has no stream URL")?;
-    let output_path = download_file_path(download_dir, id);
+    let output_path = download_file_path(download_dir, id)?;
     super::download_to_file(
         crate::net::stream_agent().get(&url),
         &output_path,
@@ -695,7 +691,7 @@ pub fn fetch_artist_page(
                         album.id.clone(),
                         album.name.clone(),
                         "Album",
-                        album.year.map(|year| year.to_string()).unwrap_or_default(),
+                        album.year.map_or_default(|year| year.to_string()),
                         cover_url(&client, album.cover_art.as_deref()),
                         "",
                     )

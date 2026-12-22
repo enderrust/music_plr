@@ -206,8 +206,7 @@ fn chart_track(track: &serde_json::Value) -> Option<Track> {
     let thumbnail = track
         .get("artwork_url")
         .and_then(|s| s.as_str())
-        .map(|s| s.replace("-large", "-t300x300"))
-        .unwrap_or_default();
+        .map_or_default(|s| s.replace("-large", "-t300x300"));
     let plays = track
         .get("playback_count")
         .and_then(serde_json::Value::as_u64)
@@ -563,6 +562,6 @@ pub fn download(track: &Track, download_dir: &std::path::Path) -> Result<String>
     let id = track
         .provider_id(ProviderId::SoundCloud)
         .unwrap_or("download");
-    let output_path = super::download_file_path(download_dir, id);
+    let output_path = super::download_file_path(download_dir, id)?;
     ytdlp::download_audio(&url, output_path.to_string_lossy().as_ref(), &[])
 }

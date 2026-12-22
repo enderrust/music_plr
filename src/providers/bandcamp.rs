@@ -54,7 +54,7 @@ fn track_from_album_track(album: &bandcamp::Album, t: &bandcamp::AlbumTrack) -> 
     } else {
         Some(TrackAlbum {
             name: album_title,
-            id: t.album_id.map(|id| id.to_string()).unwrap_or_default(),
+            id: t.album_id.map_or_default(|id| id.to_string()),
         })
     };
     let mut track = Track::from_provider(
@@ -282,8 +282,7 @@ fn discover_new(limit: usize) -> Result<Vec<CardData>> {
         let thumbnail = item
             .get("art_id")
             .and_then(serde_json::Value::as_u64)
-            .map(|art| format!("https://f4.bcbits.com/img/a{art:010}_4.jpg"))
-            .unwrap_or_default();
+            .map_or_default(|art| format!("https://f4.bcbits.com/img/a{art:010}_4.jpg"));
         cards.push(CardData::new(
             LibraryKind::Album,
             ProviderId::Bandcamp,
@@ -459,7 +458,7 @@ pub fn download(track: &Track, download_dir: &std::path::Path) -> Result<String>
     let id = track
         .provider_id(ProviderId::Bandcamp)
         .unwrap_or("download");
-    let output_path = super::download_file_path(download_dir, id);
+    let output_path = super::download_file_path(download_dir, id)?;
     super::download_to_file(
         net::stream_agent()
             .get(&url)

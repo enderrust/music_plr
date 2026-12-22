@@ -60,9 +60,14 @@ pub(crate) mod ytdlp;
 use std::{
     borrow::Cow,
     collections::HashMap,
+    ffi::OsString,
     io::{Read, Write},
+    path::{Path, PathBuf},
     process::{Command, Output, Stdio},
-    sync::RwLock,
+    sync::{
+        atomic::{AtomicU64, Ordering},
+        RwLock,
+    },
     thread,
     time::{Duration, Instant},
 };
@@ -82,12 +87,11 @@ use crate::{
 /// helper thread while polling `try_wait` so a chatty child can't deadlock
 /// on a full pipe (see [`run_command_with_timeout`]).
 pub(crate) fn drain_pipe(pipe: Option<impl Read>) -> Vec<u8> {
-    pipe.map(|mut p| {
+    pipe.map_or_default(|mut p| {
         let mut buf = Vec::new();
         let _ = p.read_to_end(&mut buf);
         buf
     })
-    .unwrap_or_default()
 }
 
 /// Run a child process to completion, killing it when it exceeds `timeout`.
@@ -200,31 +204,76 @@ where
         .map_err(|error| anyhow::anyhow!("{what}: {error}"))
 }
 
-/// Ensure `dir` exists and join `{id}.mp3` — the shared download-path preamble.
-pub(crate) fn download_file_path(dir: &std::path::Path, id: &str) -> std::path::PathBuf {
-    let _ = std::fs::create_dir_all(dir);
-    dir.join(format!("{id}.mp3"))
+/// Ensure `dir` exists and join the sanitized `{id}.mp3` — the shared
+/// download-path preamble. The id is a single path segment, so a server-supplied
+/// id cannot escape `dir`.
+pub(crate) fn download_file_path(dir: &Path, id: &str) -> Result<PathBuf> {
+    let segment = crate::util::file_segment(id);
+    if segment.is_empty() {
+        anyhow::bail!("download id is empty");
+    }
+    std::fs::create_dir_all(dir).context("download directory not creatable")?;
+    Ok(dir.join(format!("{segment}.mp3")))
+}
+
+fn create_download_temp(
+    dir: &Path,
+    file_name: &std::ffi::OsStr,
+) -> Result<(PathBuf, std::fs::File)> {
+    static COUNTER: AtomicU64 = AtomicU64::new(0);
+    for _ in 0..16 {
+        let n = COUNTER.fetch_add(1, Ordering::Relaxed);
+        let mut name = OsString::from(".");
+        name.push(file_name);
+        name.push(format!(".{}.{n}.tmp", std::process::id()));
+        let path = dir.join(name);
+        match std::fs::OpenOptions::new()
+            .write(true)
+            .create_new(true)
+            .open(&path)
+        {
+            Ok(file) => return Ok((path, file)),
+            Err(error) if error.kind() == std::io::ErrorKind::AlreadyExists => {}
+            Err(error) => return Err(error).context("download file not writable"),
+        }
+    }
+    anyhow::bail!("could not create a temporary download file")
 }
 
 /// Stream a request's body into `path`, rejecting an empty download. `what`
-/// names the source backend in the error text.
+/// names the source backend in the error text. The body is written to a
+/// temporary file beside `path` and renamed over it only once complete, so a
+/// failed or empty download never truncates an existing file.
 pub(crate) fn download_to_file(
     request: ureq::RequestBuilder<ureq::typestate::WithoutBody>,
-    path: &std::path::Path,
+    path: &Path,
     what: &str,
 ) -> Result<()> {
     let mut response = request
         .call()
         .with_context(|| format!("{what} download failed"))?;
-    let mut file = std::fs::File::create(path).context("download file not writable")?;
-    std::io::copy(&mut response.body_mut().as_reader(), &mut file)
-        .with_context(|| format!("{what} download failed"))?;
-    file.flush().context("download flush failed")?;
-    if file.metadata().is_ok_and(|meta| meta.len() == 0) {
-        let _ = std::fs::remove_file(path);
-        anyhow::bail!("{what} download was empty");
+    let dir = path
+        .parent()
+        .filter(|parent| !parent.as_os_str().is_empty())
+        .unwrap_or_else(|| Path::new("."));
+    let file_name = path.file_name().context("download path has no file name")?;
+    let (temp_path, mut file) = create_download_temp(dir, file_name)?;
+    let written = (|| -> Result<()> {
+        std::io::copy(&mut response.body_mut().as_reader(), &mut file)
+            .with_context(|| format!("{what} download failed"))?;
+        file.flush().context("download flush failed")?;
+        if file.metadata().is_ok_and(|meta| meta.len() == 0) {
+            anyhow::bail!("{what} download was empty");
+        }
+        file.sync_all().context("download sync failed")?;
+        drop(file);
+        std::fs::rename(&temp_path, path).context("download replace failed")?;
+        Ok(())
+    })();
+    if written.is_err() {
+        let _ = std::fs::remove_file(&temp_path);
     }
-    Ok(())
+    written
 }
 
 /// Identifies a music provider. Stored on tracks (which provider is the source of a
