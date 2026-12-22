@@ -39,17 +39,18 @@ impl io::Read for GrowingMediaSource {
     fn read(&mut self, buf: &mut [u8]) -> io::Result<usize> {
         let start = std::time::Instant::now();
         loop {
+            let still_writing = self
+                .writer_alive
+                .as_ref()
+                .is_some_and(|w| w.load(Ordering::Acquire));
             match self.file.read(buf) {
                 Ok(0) => {
-                    let still_writing = self
-                        .writer_alive
-                        .as_ref()
-                        .is_some_and(|w| w.load(Ordering::Acquire));
                     if !still_writing || start.elapsed() > Duration::from_mins(10) {
                         return Ok(0);
                     }
-                    // Writer still has bytes coming; wait briefly and retry
-                    // rather than signalling premature EOF.
+                    // The writer may have produced the final bytes and cleared
+                    // the flag between the read and now; retry so EOF is only
+                    // reported by a read that started after observing it done.
                     thread::sleep(Duration::from_millis(15));
                 }
                 result => return result,

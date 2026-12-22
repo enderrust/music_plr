@@ -24,6 +24,7 @@ pub struct StreamCache {
     index_path: PathBuf,
     index: CacheIndex,
     current_total: u64,
+    protected_key: Option<String>,
 }
 
 fn now_secs() -> u64 {
@@ -125,18 +126,18 @@ impl StreamCache {
         let (index, current_total, index_migrated) = std::fs::read_to_string(&index_path)
             .ok()
             .and_then(|s| serde_json::from_str::<CacheIndex>(&s).ok())
-            .map(|idx| {
+            .map_or_default(|idx| {
                 let (remapped, migrated) = migrate_index_keys(idx.entries);
                 let total: u64 = remapped.values().map(|e| e.size_bytes).sum();
                 (CacheIndex { entries: remapped }, total, migrated)
-            })
-            .unwrap_or_default();
+            });
 
         let this = Self {
             max_size_bytes: max_size_mb * 1024 * 1024,
             index_path,
             index,
             current_total,
+            protected_key: None,
         };
         if index_migrated {
             this.save();
@@ -156,6 +157,16 @@ impl StreamCache {
 
     pub fn used_bytes(&self) -> u64 {
         self.current_total
+    }
+
+    /// Pin the entry currently fed to the audio decoder so eviction cannot
+    /// unlink it mid-playback. Callers clear it when playback moves on.
+    pub fn protect(&mut self, provider: ProviderId, id: &str) {
+        self.protected_key = Some(provider.cache_key(id));
+    }
+
+    pub fn clear_protection(&mut self) {
+        self.protected_key = None;
     }
 
     pub fn contains(&self, provider: ProviderId, id: &str) -> bool {
@@ -254,13 +265,21 @@ impl StreamCache {
             }
             return false;
         }
-        self.record_entry(key, size, now_secs());
-        self.evict();
+        if size > self.max_size_bytes {
+            return false;
+        }
+        self.record_entry(key.clone(), size, now_secs());
+        self.evict_with_protected(Some(&key));
         self.save();
         true
     }
 
+    #[cfg(test)]
     fn evict(&mut self) {
+        self.evict_with_protected(None);
+    }
+
+    fn evict_with_protected(&mut self, extra_protected: Option<&str>) {
         if self.current_total <= self.max_size_bytes {
             return;
         }
@@ -270,11 +289,22 @@ impl StreamCache {
 
         let mut kept: HashMap<String, CacheEntry> = HashMap::new();
         for (key, entry) in sorted {
-            if self.current_total > self.max_size_bytes {
+            let protected = self.protected_key.as_deref() == Some(key.as_str())
+                || extra_protected == Some(key.as_str());
+            if self.current_total > self.max_size_bytes && !protected {
                 let (provider, id) = parse_key(&key);
                 let path = Self::path_for(provider, &id);
-                let _ = std::fs::remove_file(&path);
-                self.current_total = self.current_total.saturating_sub(entry.size_bytes);
+                match std::fs::remove_file(&path) {
+                    Ok(()) => {
+                        self.current_total = self.current_total.saturating_sub(entry.size_bytes);
+                    }
+                    Err(e) if e.kind() == std::io::ErrorKind::NotFound => {
+                        self.current_total = self.current_total.saturating_sub(entry.size_bytes);
+                    }
+                    Err(_) => {
+                        kept.insert(key, entry);
+                    }
+                }
             } else {
                 kept.insert(key, entry);
             }
@@ -283,8 +313,15 @@ impl StreamCache {
     }
 
     fn save(&self) {
-        if let Ok(s) = serde_json::to_string_pretty(&self.index) {
-            let _ = std::fs::write(&self.index_path, s);
+        let Ok(s) = serde_json::to_string_pretty(&self.index) else {
+            return;
+        };
+        let tmp = self.index_path.with_extension("json.tmp");
+        if std::fs::write(&tmp, s).is_err() {
+            return;
+        }
+        if std::fs::rename(&tmp, &self.index_path).is_err() {
+            let _ = std::fs::remove_file(&tmp);
         }
     }
 }
@@ -402,6 +439,7 @@ mod tests {
             index_path: PathBuf::new(),
             index: CacheIndex::default(),
             current_total: 0,
+            protected_key: None,
         }
     }
 
