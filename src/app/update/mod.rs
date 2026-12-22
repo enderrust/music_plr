@@ -54,20 +54,17 @@ const DOUBLE_CLICK_MS: u128 = 300;
 
 pub(crate) const PREPEND: usize = 0;
 
-/// Download thumbnails for the given `(provider, id, url)` triples. `id`
-/// names the cache file inside the provider's directory; `url` is the source
-/// (empty falls back to the default `YouTube` still).
+/// Queue downloads for the given `(provider, id, url)` triples on the shared
+/// worker pool. `id` names the cache file inside the provider's directory;
+/// `url` is the source (empty falls back to the default `YouTube` still).
 pub fn spawn_thumbnail_download(
     entries: Vec<(crate::providers::ProviderId, String, String)>,
     tx: &tokio::sync::mpsc::UnboundedSender<BackendResult>,
 ) {
-    tracing::debug!(
-        "Spawning thumbnail download threads for {} entries",
-        entries.len()
-    );
+    tracing::debug!("Queueing thumbnail downloads for {} entries", entries.len());
     for (provider, id, thumb) in entries {
         let tx = tx.clone();
-        thread::spawn(move || {
+        crate::data::thumbnails::submit(move || {
             crate::data::thumbnails::download(provider, &id, &thumb);
             let _ = tx.send(BackendResult::ThumbnailDownloaded(provider, id));
         });

@@ -23,6 +23,8 @@ use crate::{
 /// How long a toast notification stays visible before auto-dismissing.
 pub(crate) const NOTIFICATION_DURATION: Duration = Duration::from_secs(4);
 
+const MAX_THUMBNAILS_PER_TICK: usize = 64;
+
 impl MusicPlayer {
     /// Start OS media controls (MPRIS/SMTC/Now Playing via souvlaki). `hwnd` is
     /// the window handle, required on Windows and ignored elsewhere. Idempotent:
@@ -306,7 +308,7 @@ impl MusicPlayer {
     }
 
     fn update_thumbnails(&mut self) {
-        if let Some(entries) = self.thumbnail_index.drain_pending() {
+        if let Some(entries) = self.thumbnail_index.drain_pending(MAX_THUMBNAILS_PER_TICK) {
             spawn_thumbnail_download(entries, &self.result_tx);
         }
     }
