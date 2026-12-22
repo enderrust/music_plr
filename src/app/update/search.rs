@@ -128,6 +128,9 @@ impl MusicPlayer {
 
     pub fn cycle_search_provider(&mut self, pane: PaneId, dir: isize) {
         let list = crate::providers::ProviderId::searchable();
+        if list.is_empty() {
+            return;
+        }
         let cur = list
             .iter()
             .position(|&p| p == self.pane(pane).search_provider)
@@ -157,6 +160,9 @@ impl MusicPlayer {
     pub fn cycle_search_scope(&mut self, pane: PaneId, dir: isize) {
         let provider = self.pane(pane).search_provider;
         let scopes = provider.supported_scopes();
+        if scopes.is_empty() {
+            return;
+        }
         let cur = scopes
             .iter()
             .position(|&s| s == self.pane(pane).search_scope)
@@ -544,6 +550,17 @@ mod tests {
         assert_eq!(search.tab.card_count(), Some(11), "page appended in place");
         assert!(search.exhausted, "a short page ends the search");
         assert!(!search.append_in_flight);
+    }
+
+    #[test]
+    fn cycling_scopes_without_a_supported_scope_is_a_no_op() {
+        let mut p = player();
+        let pane = p.session.focused;
+        p.pane_mut(pane).search_provider =
+            ProviderId::Custom(crate::data::custom_providers::CustomProviderKind::S3, 1);
+        let scope = p.pane(pane).search_scope;
+        p.cycle_search_scope(pane, 1);
+        assert_eq!(p.pane(pane).search_scope, scope);
     }
 
     #[test]
