@@ -1040,10 +1040,14 @@ impl crate::app::MusicPlayer {
 
     /// The progress bar animates from the wall clock at draw time, so 1Hz
     /// suffices for everything the tick does: time texts, drift correction,
-    /// and end-of-track detection (auto-advance can lag up to a second).
-    #[allow(clippy::unused_self)]
+    /// and end-of-track detection (auto-advance can lag up to a second). It is
+    /// only subscribed while [`MusicPlayer::needs_tick`] says there is work.
     fn tick_subscription(&self) -> Subscription<Message> {
-        iced::time::every(Duration::from_secs(1)).map(|_| Message::Tick)
+        if self.needs_tick() {
+            iced::time::every(Duration::from_secs(1)).map(|_| Message::Tick)
+        } else {
+            Subscription::none()
+        }
     }
 
     /// Discrete events only: mouse release and window. Keyboard lives in
@@ -1187,5 +1191,62 @@ mod tests {
             crate::lyrics::LyricsProvider::LrcLib,
         ));
         assert_eq!(p.list_shape(), vec![(QUEUE_PANE_ID, 1)]);
+    }
+
+    #[test]
+    fn the_tick_runs_only_while_it_has_work() {
+        let mut p = player();
+        p.session_dirty = false;
+        p.media_controls_dirty = false;
+        assert!(!p.needs_tick());
+
+        p.is_playing = true;
+        assert!(p.needs_tick());
+        p.is_playing = false;
+
+        p.track_loading = true;
+        assert!(p.needs_tick());
+        p.track_loading = false;
+
+        p.pending_cache_id = Some(crate::app::PendingCache {
+            provider_id: ProviderId::YouTube,
+            id: "1".into(),
+        });
+        assert!(p.needs_tick());
+        p.pending_cache_id = None;
+
+        p.notification = Some(crate::app::Toast {
+            message: "toast".into(),
+            until: std::time::Instant::now(),
+            is_error: false,
+        });
+        assert!(p.needs_tick());
+        p.notification = None;
+
+        p.session_dirty = true;
+        assert!(p.needs_tick());
+        p.session_dirty = false;
+
+        p.stats_dirty = true;
+        assert!(p.needs_tick());
+        p.stats_dirty = false;
+
+        p.listen_tick_at = Some(std::time::Instant::now());
+        assert!(p.needs_tick());
+        p.listen_tick_at = None;
+
+        p.play_after_browse.insert(1);
+        assert!(p.needs_tick());
+    }
+
+    #[test]
+    fn the_tick_subscription_follows_needs_tick() {
+        let mut p = player();
+        p.session_dirty = false;
+        p.media_controls_dirty = false;
+        assert_eq!(p.tick_subscription().units(), 0);
+
+        p.is_playing = true;
+        assert_eq!(p.tick_subscription().units(), 1);
     }
 }

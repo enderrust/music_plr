@@ -431,6 +431,21 @@ impl MusicPlayer {
         player
     }
 
+    /// Whether the 1 Hz tick still has work to do. When this is false the tick
+    /// subscription is dropped, so an idle window stops rebuilding its view.
+    pub fn needs_tick(&self) -> bool {
+        self.is_playing
+            || self.track_loading
+            || self.pending_cache_id.is_some()
+            || self.listen_tick_at.is_some()
+            || self.notification.is_some()
+            || self.session_dirty
+            || self.stats_dirty
+            || self.media_controls_dirty
+            || !self.pending_server_renames.is_empty()
+            || !self.play_after_browse.is_empty()
+    }
+
     #[inline]
     pub fn pane(&self, id: PaneId) -> &Pane {
         &self.session.panes[&id]

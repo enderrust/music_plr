@@ -85,15 +85,17 @@ impl<Message> advanced::Widget<Message, AppTheme, iced::Renderer> for Spinner<'_
         &mut self,
         _tree: &mut advanced::widget::Tree,
         event: &iced::Event,
-        _layout: advanced::Layout<'_>,
+        layout: advanced::Layout<'_>,
         _cursor: iced::mouse::Cursor,
         _renderer: &iced::Renderer,
         _clipboard: &mut dyn advanced::Clipboard,
         shell: &mut advanced::Shell<'_, Message>,
-        _viewport: &iced::Rectangle,
+        viewport: &iced::Rectangle,
     ) {
         if let iced::Event::Window(window::Event::RedrawRequested(now)) = event {
-            shell.request_redraw_at(*now + Duration::from_millis(theme::SPINNER_FRAME_MS));
+            if layout.bounds().intersects(viewport) {
+                shell.request_redraw_at(*now + Duration::from_millis(theme::SPINNER_FRAME_MS));
+            }
         }
     }
 
