@@ -37,7 +37,7 @@ Everything upstream GooseMusic does, with the fork's renderer and trims:
 ## Fork changes vs upstream v1.8.1
 
 - Iced `tiny-skia` feature enabled, explicit `wgpu` feature removed (no
-  wgpu crates in the active dependency graph). Iced `0.14.14` line,
+  wgpu crates in the active dependency graph). Iced `0.14` line,
   `iced_tiny_skia 0.14.1`, `tiny-skia 0.11.4`.
 - Wayland only on Linux: the Iced `x11` feature is dropped.
 - Symphonia narrowed from `features = ["all"]` to the decoders actually
@@ -45,8 +45,8 @@ Everything upstream GooseMusic does, with the fork's renderer and trims:
 - Optional providers (Bandcamp/SoundCloud/Audius/Last.fm/MusicBrainz),
   custom servers, Statistics, and Genius/NetEase lyrics sit behind Cargo
   features, all **default on**. Fork releases build the full set
-  (31 MB binary); `--no-default-features` builds a minimal YouTube+local
-  variant (24.6 MB) — see [Build](#build).
+  (31.0 MB binary); `--no-default-features` builds a minimal YouTube+local
+  variant (24.6 MB, local measurement) — see [Build](#build).
 - `theme.json` rice overrides: full palette, layout scales/sizes, font,
   transparent window, background image — see [Rice](#rice-themejson).
 - Faster startup: no `yt-dlp --version` subprocess at boot, and the
@@ -62,7 +62,7 @@ Everything upstream GooseMusic does, with the fork's renderer and trims:
 
 ## Installation
 
-**Script (Linux/Windows):**
+**Script (Linux/macOS):**
 
 ```sh
 curl -fsSL "https://raw.githubusercontent.com/enderrust/music_plr/migration/upstream-v1.8.1-tiny-skia/scripts/install.sh" | bash
@@ -70,7 +70,9 @@ curl -fsSL "https://raw.githubusercontent.com/enderrust/music_plr/migration/upst
 
 Use the install script from the release tag for a pinned version; the
 script detects your platform/architecture and installs the matching
-latest release asset into `~/.local/bin`.
+latest release asset (the binary into `~/.local/bin` on Linux,
+`Goosemusic.app` into `/Applications` on macOS; Windows is not supported
+by the script).
 
 **Manual:** download the asset for your platform from
 [GitHub Releases](https://github.com/enderrust/music_plr/releases), verify
@@ -107,7 +109,7 @@ profile, settled idle (RSS = `VmRSS`, PSS = `Pss` from
 Against upstream wgpu at idle, the TinySkia fork used approximately
 **65% less RSS and 70% less PSS** in this protocol. The feature-gated
 build is a further ~5% under the full-feature fork at idle; its main
-win is binary size (24.6 MB vs 30.9 MB).
+win is binary size (24.6 MB vs 31.0 MB).
 
 Caveat: with a fresh empty profile, first-run loading (home sections,
 artwork, dependency/update checks) inflates every build to roughly
@@ -138,7 +140,8 @@ servers) — the same configuration as fork releases.
 
 For the minimal variant (YouTube + local only, no Statistics page, no
 custom servers, no Bandcamp/SoundCloud/Audius/Last.fm/MusicBrainz, no
-Genius/NetEase lyrics; 24.6 MB vs 30.9 MB):
+Genius/NetEase lyrics; locally measured 24.6 MB vs 31.0 MB for the full
+build):
 
 ```bash
 cargo build --release --locked --no-default-features

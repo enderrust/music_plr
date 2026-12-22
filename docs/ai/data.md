@@ -63,9 +63,10 @@ view through `view_tracks_in`. Creating one from a card goes through
 as an inline `text_input` (`PageTitle::Rename`), provider name as the meta line,
 add-local-music and delete buttons, and a `PageThumbnail::Mosaic`
 (`shared_components::thumbnail_mosaic`) over the first four tracks' thumbnails —
-per-tile outward-corner rounding, and image tiles pipe the radius through
-`reflected` in `shared_components.rs` because iced_wgpu's image shader applies it
-point-reflected. No refresh button: local contents are ours.
+per-tile outward-corner rounding. Image tiles pass the radius through
+`reflected` in `shared_components.rs` while container tiles use it directly;
+the reflection is a renderer-independent layout constraint, not a tiny-skia
+workaround. No refresh button: local contents are ours.
 
 ## Server playlists
 

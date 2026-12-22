@@ -2,9 +2,11 @@
 // Invoked automatically by Cargo via build.rs.
 //
 // Expects windows/app.ico to exist.  Run scripts/generate-icons.sh to
-// create it from icons/logo.svg, or let CI generate it.
-#[cfg(target_os = "windows")]
+// create it from icons/app-icon.svg, or let CI generate it.
 fn main() {
+    if std::env::var("CARGO_CFG_TARGET_OS").as_deref() != Ok("windows") {
+        return;
+    }
     let ico = std::path::PathBuf::from("windows/app.ico");
     if ico.exists() {
         winres::WindowsResource::new()
@@ -13,6 +15,3 @@ fn main() {
             .expect("failed to compile Windows resources");
     }
 }
-
-#[cfg(not(target_os = "windows"))]
-fn main() {}

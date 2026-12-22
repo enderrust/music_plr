@@ -22,18 +22,18 @@ page or anything that measures geometry. State ownership is in
 
 ## Rice overrides (theme.json)
 
-A `theme.json` file in the config directory overrides every visual token
-without recompiling: all palette colors (hex, alpha included), the
+A `theme.json` file in the config directory overrides every value that is a
+token today without recompiling: all palette colors (hex, alpha included), the
 spacing/radius/text/icon/dialog scales, individual sizes (sidebar, rows,
 thumbnails, cards, progress rail, chart), the font (family name plus an
 optional font file, registered at startup), a transparent window, and a
 background image rendered under the whole UI (`bg_image`, with opacity and
 fit; pair it with alpha palette colors for translucent panels). Playback
 and providers never read it. Layout tokens are functions over the current
-metrics (`theme::layout`), refreshed whenever the theme kind is rebuilt;
-there are no visual constants left in `theme`, only behavioral ones
-(page size, drag thresholds). Inline widget literals outside the token
-system are the residuals to migrate when touching them.
+metrics (`theme::layout`), refreshed whenever the theme kind is rebuilt.
+Every value that is a token today lives in `theme`, alongside behavioral
+constants (page size, drag thresholds); some inline widget literals still
+bypass the token system and are the residuals to migrate when touching them.
 
 ## Performance notes (search/playback)
 

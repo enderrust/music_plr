@@ -20,9 +20,10 @@ strip = true
 [features]
 # Opt-in developer tools (F12/Comet); never part of a default release build.
 devtools = ["iced/debug"]
-# Everything below defaults on (upstream parity). Fork release builds pass
-# --no-default-features to drop the unused providers/stats/custom servers:
-# smaller binary, less RAM, no dead HTTP stacks.
+# Everything below defaults on (upstream parity). Default features are the
+# release build; --no-default-features is the minimal variant, dropping the
+# optional providers/stats/custom servers: smaller binary, less RAM, no dead
+# HTTP stacks.
 default = [
     "custom-providers",
     "lyrics-extra",
@@ -110,4 +111,7 @@ libc = "0.2"
 winres = "0.1"
 
 [lints.clippy]
+# New in clippy 1.100: its suggested rewrite (assert_eq!(x, [] as [T; 0])) is
+# worse than assert!(x.is_empty()), so it is not adopted.
+assert_is_empty = "allow"
 pedantic = { level = "warn", priority = -1 }

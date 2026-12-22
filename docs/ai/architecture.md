@@ -168,8 +168,10 @@ after the window opens).
   verify and identify themselves the same way.
 - `app/dependency_dialog.rs` is the startup "missing dependencies" dialog
   (`Dialog::Dependencies`); the same install/delete actions live in Settings.
-- `app/update/updates/` checks crates.io for the latest 1.x release, downloads the
-  matching GitHub asset, verifies the published SHA-256, stages it, and spawns the
-  detached `updater.sh`/`updater.bat` that swaps the binary after exit. Package-
-  manager installs are skipped. Status is `UpdateStatus`, surfaced by Settings and
-  the update toast.
+- `app/update/updates/` queries this fork's latest stable GitHub Release
+  (`https://api.github.com/repos/enderrust/music_plr/releases/latest`), rejects
+  drafts/prereleases and anything outside the running binary's major line,
+  downloads the matching GitHub asset, verifies the published SHA-256, stages it,
+  and spawns the detached `updater.sh`/`updater.bat` that swaps the binary after
+  exit. Package-manager installs are skipped. Status is `UpdateStatus`, surfaced
+  by Settings and the update toast.

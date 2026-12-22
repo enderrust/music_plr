@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
-# Generate platform icons from the SVG source.
+# Generate platform icons from icons/app-icon.svg.
 #
 # Requires: ImageMagick (convert/magick), icnsutils (png2icns)
-# Output:   windows/app.ico, macos/goosemusic.icns, icons/logo.svg (copy)
+# Output:   windows/app.ico, macos/goosemusic.icns
 set -euo pipefail
 
 SVG="icons/app-icon.svg"
@@ -71,8 +71,8 @@ else
 	echo "Skipping macOS .icns (png2icns not found — install icnsutils)"
 fi
 
-# ── Linux SVG (copy to icons dir) ────────────────────────────
-# The SVG is already in icons/logo.svg — nothing to do here.
-echo "  -> icons/logo.svg (already present)"
+# ── Linux SVG (shipped as-is) ────────────────────────────────
+# Desktop integration uses icons/app-icon.svg directly — nothing to do here.
+echo "  -> icons/app-icon.svg (already present)"
 
-echo "Done. Generated: .ico, .icns, .svg"
+echo "Done. Generated: .ico, .icns"
