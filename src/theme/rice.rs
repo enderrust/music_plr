@@ -10,7 +10,8 @@
 //! (Settings theme picker / `=theme` palette field).
 
 use std::{
-    path::PathBuf,
+    ffi::OsStr,
+    path::{Path, PathBuf},
     sync::{OnceLock, RwLock},
 };
 
@@ -24,7 +25,7 @@ fn one() -> f32 {
 }
 
 #[derive(Debug, Clone, Deserialize)]
-#[serde(default)]
+#[serde(default, deny_unknown_fields)]
 pub struct RiceTheme {
     pub bg: Option<String>,
     pub bg_secondary: Option<String>,
@@ -51,6 +52,7 @@ pub struct RiceTheme {
     pub bg_image: Option<String>,
     pub bg_image_opacity: Option<f32>,
     /// `cover` (default), `contain`, `crop` (same as cover), or `stretch`.
+    #[serde(default, deserialize_with = "de_bg_image_fit")]
     pub bg_image_fit: Option<String>,
 
     #[serde(default = "one", deserialize_with = "de_scale")]
@@ -132,8 +134,26 @@ fn de_scale<'de, D>(deserializer: D) -> Result<f32, D::Error>
 where
     D: serde::Deserializer<'de>,
 {
-    let value = f32::deserialize(deserializer).unwrap_or(1.0);
-    Ok(if value > 0.0 { value } else { 1.0 })
+    let value = f32::deserialize(deserializer)?;
+    Ok(if value > 0.0 && value.is_finite() {
+        value
+    } else {
+        1.0
+    })
+}
+
+fn de_bg_image_fit<'de, D>(deserializer: D) -> Result<Option<String>, D::Error>
+where
+    D: serde::Deserializer<'de>,
+{
+    let value = Option::<String>::deserialize(deserializer)?;
+    match value.as_deref() {
+        None | Some("cover" | "contain" | "crop" | "stretch") => Ok(value),
+        Some(other) => {
+            tracing::warn!("ignoring invalid rice bg_image_fit: {other:?}");
+            Ok(None)
+        }
+    }
 }
 
 impl RiceTheme {
@@ -154,9 +174,10 @@ impl RiceTheme {
     pub fn apply_palette(&self, palette: &mut Palette) {
         let set = |slot: &mut Color, value: &Option<String>, name: &str| {
             if let Some(raw) = value {
-                match parse_hex_color(raw) {
-                    Some(color) => *slot = color,
-                    None => tracing::warn!("ignoring invalid rice color {name}: {raw:?}"),
+                if let Some(color) = parse_hex_color(raw) {
+                    *slot = color;
+                } else {
+                    tracing::warn!("ignoring invalid rice color {name}: {raw:?}");
                 }
             }
         };
@@ -242,13 +263,26 @@ pub fn parse_hex_color(raw: &str) -> Option<Color> {
 }
 
 pub fn expand_path(raw: &str) -> PathBuf {
-    let path = PathBuf::from(raw);
-    if let Some(rest) = raw.strip_prefix("~/") {
-        if let Some(home) = std::env::var_os("HOME") {
-            return PathBuf::from(home).join(rest);
+    resolve_path(
+        raw,
+        std::env::var_os("HOME").as_deref(),
+        &crate::data::config_path(""),
+    )
+}
+
+fn resolve_path(raw: &str, home: Option<&OsStr>, config_dir: &Path) -> PathBuf {
+    if raw == "~" || raw.starts_with("~/") {
+        if let Some(home) = home {
+            return PathBuf::from(home).join(raw.strip_prefix("~/").unwrap_or(""));
         }
+        return PathBuf::from(raw);
     }
-    path
+    let path = PathBuf::from(raw);
+    if path.is_absolute() {
+        path
+    } else {
+        config_dir.join(path)
+    }
 }
 
 /// Resolved layout metrics. Defaults are the upstream constants; scales
@@ -364,6 +398,17 @@ fn scale(v: f32) -> f32 {
     }
 }
 
+fn size(name: &str, value: Option<f32>, fallback: f32) -> f32 {
+    match value {
+        Some(v) if v.is_finite() && v > 0.0 => v,
+        Some(v) => {
+            tracing::warn!("ignoring invalid rice {name}: {v}");
+            fallback
+        }
+        None => fallback,
+    }
+}
+
 impl Metrics {
     pub fn from_rice(rice: &RiceTheme) -> Self {
         let mut m = Self::default();
@@ -391,44 +436,32 @@ impl Metrics {
         m.dialog_width *= scale(rice.dialog_scale);
         m.dialog_width_lg *= scale(rice.dialog_scale);
         m.dialog_width_xl *= scale(rice.dialog_scale);
-        if let Some(v) = rice.sidebar_width {
-            m.sidebar_width = v;
-        }
-        if let Some(v) = rice.row_height {
-            m.row_height = v;
-        }
-        if let Some(v) = rice.thumbnail_size {
-            m.thumbnail_size = v;
-        }
-        if let Some(v) = rice.playbar_thumbnail_size {
-            m.playbar_thumbnail_size = v;
-        }
-        if let Some(v) = rice.queue_min_width {
-            m.queue_min_width = v;
-        }
-        if let Some(v) = rice.track_leading_width {
-            m.track_leading_width = v;
-        }
-        if let Some(v) = rice.card_width {
-            m.card_width = v;
-        }
-        if let Some(v) = rice.card_image_size {
-            m.card_image_size = v;
-        }
-        if let Some(v) = rice.rail_height {
-            m.rail_height = v;
-        }
-        if let Some(v) = rice.bar_height {
-            m.bar_height = v;
-        }
-        if let Some(v) = rice.chart_height {
-            m.chart_height = v;
-        }
-        if let Some(v) = rice.tooltip_height {
-            m.tooltip_height = v;
-        }
+        m.sidebar_width = size("sidebar_width", rice.sidebar_width, m.sidebar_width);
+        m.row_height = size("row_height", rice.row_height, m.row_height);
+        m.thumbnail_size = size("thumbnail_size", rice.thumbnail_size, m.thumbnail_size);
+        m.playbar_thumbnail_size = size(
+            "playbar_thumbnail_size",
+            rice.playbar_thumbnail_size,
+            m.playbar_thumbnail_size,
+        );
+        m.queue_min_width = size("queue_min_width", rice.queue_min_width, m.queue_min_width);
+        m.track_leading_width = size(
+            "track_leading_width",
+            rice.track_leading_width,
+            m.track_leading_width,
+        );
+        m.card_width = size("card_width", rice.card_width, m.card_width);
+        m.card_image_size = size("card_image_size", rice.card_image_size, m.card_image_size);
+        m.rail_height = size("rail_height", rice.rail_height, m.rail_height);
+        m.bar_height = size("bar_height", rice.bar_height, m.bar_height);
+        m.chart_height = size("chart_height", rice.chart_height, m.chart_height);
+        m.tooltip_height = size("tooltip_height", rice.tooltip_height, m.tooltip_height);
         if let Some(v) = rice.queue_width_ratio {
-            m.queue_width_ratio = v.clamp(0.0, 1.0);
+            if v.is_finite() {
+                m.queue_width_ratio = v.clamp(0.0, 1.0);
+            } else {
+                tracing::warn!("ignoring invalid rice queue_width_ratio: {v}");
+            }
         }
         m
     }
@@ -498,7 +531,7 @@ mod tests {
     #[test]
     fn metrics_scales_and_individual_fields_win() {
         let rice: RiceTheme = serde_json::from_str(
-            r##"{"spacing_scale":2.0,"text_scale":1.5,"sidebar_width":260.0,"radius_scale":0.5}"##,
+            r#"{"spacing_scale":2.0,"text_scale":1.5,"sidebar_width":260.0,"radius_scale":0.5}"#,
         )
         .unwrap();
         let m = Metrics::from_rice(&rice);
@@ -534,7 +567,77 @@ mod tests {
 
     #[test]
     fn bogus_scale_falls_back_to_one() {
-        let rice: RiceTheme = serde_json::from_str(r##"{"spacing_scale":-2.0}"##).unwrap();
+        let rice: RiceTheme = serde_json::from_str(r#"{"spacing_scale":-2.0}"#).unwrap();
         assert_eq!(Metrics::from_rice(&rice).spacing_md, 12.0);
+    }
+
+    #[test]
+    fn malformed_scale_is_a_parse_error() {
+        assert!(serde_json::from_str::<RiceTheme>(r#"{"spacing_scale":"big"}"#).is_err());
+        assert!(serde_json::from_str::<RiceTheme>(r#"{"text_scale":null}"#).is_err());
+    }
+
+    #[test]
+    fn invalid_individual_sizes_keep_defaults() {
+        let rice: RiceTheme =
+            serde_json::from_str(r#"{"row_height":0.0,"sidebar_width":-5.0,"chart_height":0.0}"#)
+                .unwrap();
+        let m = Metrics::from_rice(&rice);
+        assert_eq!(m.row_height, 48.0);
+        assert_eq!(m.sidebar_width, 300.0);
+        assert_eq!(m.chart_height, 170.0);
+
+        for bad in [f32::INFINITY, f32::NEG_INFINITY, f32::NAN] {
+            let rice = RiceTheme {
+                row_height: Some(bad),
+                card_width: Some(bad),
+                ..Default::default()
+            };
+            let m = Metrics::from_rice(&rice);
+            assert_eq!(m.row_height, 48.0);
+            assert_eq!(m.card_width, 140.0);
+        }
+    }
+
+    #[test]
+    fn unknown_field_is_a_parse_error() {
+        assert!(serde_json::from_str::<RiceTheme>(r#"{"row_hieght":48.0}"#).is_err());
+    }
+
+    #[test]
+    fn unknown_bg_image_fit_is_dropped() {
+        let rice: RiceTheme = serde_json::from_str(r#"{"bg_image_fit":"strecth"}"#).unwrap();
+        assert_eq!(rice.bg_image_fit, None);
+        let rice: RiceTheme = serde_json::from_str(r#"{"bg_image_fit":"contain"}"#).unwrap();
+        assert_eq!(rice.bg_image_fit.as_deref(), Some("contain"));
+    }
+
+    #[test]
+    fn relative_paths_join_config_dir() {
+        let config = Path::new("/tmp/goosemusic-test-config");
+        assert_eq!(
+            resolve_path("background.png", None, config),
+            config.join("background.png")
+        );
+        assert_eq!(
+            resolve_path("nested/dir/background.png", None, config),
+            config.join("nested/dir/background.png")
+        );
+        assert_eq!(
+            resolve_path("/usr/share/background.png", None, config),
+            PathBuf::from("/usr/share/background.png")
+        );
+        assert_eq!(
+            resolve_path(
+                "~/Pictures/background.png",
+                Some(OsStr::new("/home/user")),
+                config
+            ),
+            PathBuf::from("/home/user/Pictures/background.png")
+        );
+        assert_eq!(
+            resolve_path("~", Some(OsStr::new("/home/user")), config),
+            PathBuf::from("/home/user")
+        );
     }
 }

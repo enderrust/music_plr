@@ -166,7 +166,6 @@ impl AppTheme {
             .map(|path| iced::widget::image::Handle::from_path(rice::expand_path(path)));
         let bg_image_fit = match rice_theme.bg_image_fit.as_deref() {
             Some("contain") => iced::ContentFit::Contain,
-            Some("crop") => iced::ContentFit::Cover,
             Some("stretch") => iced::ContentFit::Fill,
             _ => iced::ContentFit::Cover,
         };
