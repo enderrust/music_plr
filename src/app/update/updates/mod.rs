@@ -164,36 +164,49 @@ fn parse_release_key(tag: &str) -> Option<(u32, u32, u32, u32)> {
     Some((major, minor, patch, revision))
 }
 
-/// Query this fork's latest stable GitHub Release. Only releases on the
-/// running binary's major line are eligible for automatic updates.
-fn fetch_latest_version() -> Result<String, String> {
-    let url = format!("https://api.github.com/repos/{GITHUB_REPO}/releases/latest");
+/// Like [`parse_release_key`], but only accepts this fork's `-tiny-skia.N`
+/// release scheme. Bare upstream tags are never offered as updates.
+fn parse_fork_release_key(tag: &str) -> Option<(u32, u32, u32, u32)> {
+    let (_, suffix) = tag.split_once('-')?;
+    if !suffix.starts_with("tiny-skia.") {
+        return None;
+    }
+    parse_release_key(tag)
+}
+
+/// Pick the highest fork release on `current_major` from a list of tags.
+fn select_latest_fork_tag<'a>(
+    tags: impl IntoIterator<Item = &'a str>,
+    current_major: u32,
+) -> Option<&'a str> {
+    tags.into_iter()
+        .filter_map(|tag| parse_fork_release_key(tag).map(|key| (key, tag)))
+        .filter(|(key, _)| key.0 == current_major)
+        .max_by_key(|(key, _)| *key)
+        .map(|(_, tag)| tag)
+}
+
+/// Query this fork's GitHub Releases and return the highest fork release on
+/// the running binary's major line, or `None` when that line has no release.
+fn fetch_latest_version() -> Result<Option<String>, String> {
+    let url = format!("https://api.github.com/repos/{GITHUB_REPO}/releases?per_page=100");
     let mut resp = net::agent()
         .get(&url)
         .header("User-Agent", net::user_agent())
         .header("Accept", "application/vnd.github+json")
         .call()
         .map_err(|e| format!("GitHub release check failed: {e}"))?;
-    let parsed: GitHubReleaseResponse = resp
+    let releases: Vec<GitHubReleaseResponse> = resp
         .body_mut()
         .read_json()
         .map_err(|e| format!("Failed to parse GitHub release response: {e}"))?;
-    if parsed.draft || parsed.prerelease {
-        return Err(
-            "GitHub returned a draft or prerelease instead of a stable release".to_string(),
-        );
-    }
     let current = parse_release_key(APP_RELEASE_TAG)
         .ok_or_else(|| format!("unknown current release tag {APP_RELEASE_TAG}"))?;
-    let latest = parse_release_key(&parsed.tag_name)
-        .ok_or_else(|| format!("unrecognized fork release tag {}", parsed.tag_name))?;
-    if latest.0 != current.0 {
-        return Err(format!(
-            "GitHub latest release {} is outside the current major version line",
-            parsed.tag_name
-        ));
-    }
-    Ok(parsed.tag_name)
+    let tags = releases
+        .iter()
+        .filter(|release| !release.draft && !release.prerelease)
+        .map(|release| release.tag_name.as_str());
+    Ok(select_latest_fork_tag(tags, current.0).map(str::to_string))
 }
 
 /// Parse a `sha256sum` sidecar body (`<hex>  <filename>` or bare hex) into the
@@ -295,7 +308,9 @@ pub fn spawn_version_check(tx: tokio::sync::mpsc::UnboundedSender<BackendResult>
         }
 
         let result: Result<VersionCheckOutcome, String> = (|| {
-            let latest = fetch_latest_version()?;
+            let Some(latest) = fetch_latest_version()? else {
+                return Ok(VersionCheckOutcome::UpToDate);
+            };
 
             if !is_update_available(&latest) {
                 return Ok(VersionCheckOutcome::UpToDate);
@@ -360,6 +375,40 @@ fn find_binary_in_dir(dir: &std::path::Path) -> Option<std::path::PathBuf> {
     None
 }
 
+/// Create a fresh directory under the system temp dir with a unique name and
+/// user-only permissions, retrying on the unlikely name collision.
+fn create_private_dir(prefix: &str) -> std::io::Result<std::path::PathBuf> {
+    let base = std::env::temp_dir();
+    for attempt in 0..100u32 {
+        let nanos = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .map_or(0, |elapsed| elapsed.as_nanos());
+        let path = base.join(format!("{prefix}-{}-{nanos}-{attempt}", std::process::id()));
+        #[cfg(unix)]
+        let builder = {
+            use std::os::unix::fs::DirBuilderExt;
+            let mut builder = std::fs::DirBuilder::new();
+            builder.mode(0o700);
+            builder
+        };
+        #[cfg(not(unix))]
+        let builder = std::fs::DirBuilder::new();
+        match builder.create(&path) {
+            Ok(()) => {
+                #[cfg(unix)]
+                std::fs::set_permissions(&path, PermissionsExt::from_mode(0o700))?;
+                return Ok(path);
+            }
+            Err(error) if error.kind() == std::io::ErrorKind::AlreadyExists => {}
+            Err(error) => return Err(error),
+        }
+    }
+    Err(std::io::Error::new(
+        std::io::ErrorKind::AlreadyExists,
+        "could not create a unique temporary directory",
+    ))
+}
+
 /// Fetch sidecar → download → verify SHA-256 → extract → stage → spawn
 /// updater. On success the updater has been spawned and the app should exit.
 fn download_and_staged_apply(
@@ -368,7 +417,7 @@ fn download_and_staged_apply(
 ) -> std::result::Result<(), String> {
     let expected_sha256 = fetch_expected_sha256(url)?;
 
-    let resp = net::download_agent()
+    let resp = net::stream_agent()
         .get(url)
         .header("User-Agent", net::user_agent())
         .call()
@@ -390,106 +439,145 @@ fn download_and_staged_apply(
     let exe = std::env::current_exe().map_err(|e| format!("Cannot resolve exe path: {e}"))?;
     let exe_dir = exe.parent().unwrap_or_else(|| std::path::Path::new("."));
 
-    let temp_base = std::env::temp_dir().join(format!("goosemusic_update_{}", std::process::id()));
-    std::fs::create_dir_all(&temp_base).map_err(|e| format!("Cannot create temp dir: {e}"))?;
+    let temp_base = create_private_dir("goosemusic-update")
+        .map_err(|e| format!("Cannot create temp dir: {e}"))?;
 
-    let archive_path = temp_base.join(asset_name());
-    std::fs::write(&archive_path, &bytes).map_err(|e| format!("Cannot write archive: {e}"))?;
+    let outcome = (|| -> std::result::Result<(), String> {
+        let archive_path = temp_base.join(asset_name());
+        {
+            use std::io::Write as _;
+            let mut archive = std::fs::OpenOptions::new()
+                .write(true)
+                .create_new(true)
+                .open(&archive_path)
+                .map_err(|e| format!("Cannot create archive: {e}"))?;
+            archive
+                .write_all(&bytes)
+                .map_err(|e| format!("Cannot write archive: {e}"))?;
+        }
 
-    let extract_dir = temp_base.join("extracted");
-    std::fs::create_dir_all(&extract_dir).map_err(|e| format!("Cannot create extract dir: {e}"))?;
+        let extract_dir = temp_base.join("extracted");
+        std::fs::create_dir(&extract_dir).map_err(|e| format!("Cannot create extract dir: {e}"))?;
 
-    let status = Command::new("tar")
-        .args([
-            "xf",
-            &archive_path.to_string_lossy(),
-            "-C",
-            &extract_dir.to_string_lossy(),
-        ])
-        .status()
-        .map_err(|e| format!("Extraction failed: {e}"))?;
-    if !status.success() {
-        return Err("Extraction failed".to_string());
-    }
+        let mut tar = Command::new("tar");
+        tar.arg("xf").arg(&archive_path).arg("-C").arg(&extract_dir);
+        #[cfg(target_os = "linux")]
+        tar.arg("--no-same-owner").arg("--no-same-permissions");
+        let status = tar
+            .status()
+            .map_err(|e| format!("Extraction failed: {e}"))?;
+        if !status.success() {
+            return Err("Extraction failed".to_string());
+        }
 
-    let binary_name = if cfg!(windows) {
-        "goosemusic.exe"
-    } else {
-        "goosemusic"
-    };
-    let mut new_binary = extract_dir.join(binary_name);
-    if !new_binary.exists() {
-        new_binary = find_binary_in_dir(&extract_dir)
-            .ok_or_else(|| "No binary found in archive".to_string())?;
-    }
-    if !new_binary.is_file() {
-        return Err(format!(
-            "Extracted path is not a regular file: {}",
-            new_binary.display()
-        ));
-    }
+        let binary_name = if cfg!(windows) {
+            "goosemusic.exe"
+        } else {
+            "goosemusic"
+        };
+        let mut new_binary = extract_dir.join(binary_name);
+        if !new_binary.exists() {
+            new_binary = find_binary_in_dir(&extract_dir)
+                .ok_or_else(|| "No binary found in archive".to_string())?;
+        }
+        if !new_binary.is_file() {
+            return Err(format!(
+                "Extracted path is not a regular file: {}",
+                new_binary.display()
+            ));
+        }
 
-    let staging_name = if cfg!(windows) {
-        "goosemusic.updating.exe"
-    } else {
-        "goosemusic.updating"
-    };
-    let staged = exe_dir.join(staging_name);
-    std::fs::copy(&new_binary, &staged).map_err(|e| format!("Cannot stage new binary: {e}"))?;
+        let staging_name = if cfg!(windows) {
+            "goosemusic.updating.exe"
+        } else {
+            "goosemusic.updating"
+        };
+        let staged = exe_dir.join(staging_name);
+        std::fs::copy(&new_binary, &staged).map_err(|e| format!("Cannot stage new binary: {e}"))?;
 
-    #[cfg(unix)]
-    {
-        std::fs::set_permissions(&staged, std::os::unix::fs::PermissionsExt::from_mode(0o755))
-            .map_err(|e| format!("Cannot set permissions: {e}"))?;
-    }
+        #[cfg(unix)]
+        {
+            std::fs::set_permissions(&staged, PermissionsExt::from_mode(0o755))
+                .map_err(|e| format!("Cannot set permissions: {e}"))?;
+        }
 
-    let pid = std::process::id();
-    let old_str = exe.to_string_lossy().to_string();
-    let new_str = staged.to_string_lossy().to_string();
-    spawn_updater(pid, &old_str, &new_str).map_err(|e| format!("Cannot spawn updater: {e}"))?;
+        spawn_updater(std::process::id(), &exe, &staged)
+            .map_err(|e| format!("Cannot spawn updater: {e}"))
+    })();
 
-    // Clean up the temp dir (the staged binary is independent).
     let _ = std::fs::remove_dir_all(&temp_base);
-
-    Ok(())
+    outcome
 }
 
-/// Write a tiny platform-specific updater script and spawn it detached.
-/// The updater waits for the old process (pid) to exit, then moves the
-/// staged binary over the real one and relaunches.
-fn spawn_updater(pid: u32, old: &str, new: &str) -> std::result::Result<(), std::io::Error> {
-    #[cfg(unix)]
-    {
-        let script = include_str!("./updater.sh")
-            .replace("{PID}", &pid.to_string())
-            .replace("{NEW}", &format!("{new:?}"))
-            .replace("{OLD}", &format!("{old:?}"));
-        let helper = std::env::temp_dir().join(format!("goosemusic-updater-{pid}.sh"));
-        std::fs::write(&helper, &script)?;
-        std::fs::set_permissions(&helper, PermissionsExt::from_mode(0o755))?;
-        Command::new(&helper)
-            .stdin(Stdio::null())
-            .stdout(Stdio::null())
-            .stderr(Stdio::null())
-            .spawn()?;
-    }
+/// Write a small updater script into a private temp directory and spawn it
+/// detached. The updater waits for `pid` to exit, then moves the staged binary
+/// over the real one and relaunches. Paths are passed as arguments, never
+/// interpolated into the script text.
+fn spawn_updater(
+    pid: u32,
+    old: &std::path::Path,
+    new: &std::path::Path,
+) -> std::result::Result<(), std::io::Error> {
+    let helper_dir = create_private_dir("goosemusic-updater")?;
+    let outcome = (|| -> std::result::Result<(), std::io::Error> {
+        #[cfg(unix)]
+        {
+            const SCRIPT: &str = r#"#!/bin/sh
+set -eu
+old="$1"
+new="$2"
+while kill -0 {PID} 2>/dev/null; do sleep 0.5; done
+if ! mv "$new" "$old"; then
+    exit 1
+fi
+chmod +x "$old"
+rm -f "$0"
+rmdir "$(dirname "$0")" 2>/dev/null || true
+exec "$old"
+"#;
+            let helper = helper_dir.join("updater.sh");
+            std::fs::write(&helper, SCRIPT.replace("{PID}", &pid.to_string()))?;
+            std::fs::set_permissions(&helper, PermissionsExt::from_mode(0o700))?;
+            Command::new(&helper)
+                .arg(old)
+                .arg(new)
+                .stdin(Stdio::null())
+                .stdout(Stdio::null())
+                .stderr(Stdio::null())
+                .spawn()?;
+        }
 
-    #[cfg(windows)]
-    {
-        let script = include_str!("./updater.bat")
-            .replace("{PID}", &pid.to_string())
-            .replace("{NEW}", new)
-            .replace("{OLD}", old);
-        let helper = std::env::temp_dir().join(format!("goosemusic-updater-{pid}.bat"));
-        std::fs::write(&helper, &script)?;
-        Command::new(&helper)
-            .stdin(Stdio::null())
-            .stdout(Stdio::null())
-            .stderr(Stdio::null())
-            .spawn()?;
-    }
+        #[cfg(windows)]
+        {
+            const SCRIPT: &str = r#"@echo off
+setlocal
+set "OLD=%~1"
+set "NEW=%~2"
+:wait
+tasklist /FI "PID eq {PID}" 2>NUL | findstr {PID} >NUL
+if %errorlevel% == 0 ( timeout /t 1 /nobreak >NUL & goto wait )
+move /Y "%NEW%" "%OLD%"
+if errorlevel 1 exit /b 1
+start "" "%OLD%"
+"#;
+            let helper = helper_dir.join("updater.bat");
+            std::fs::write(&helper, SCRIPT.replace("{PID}", &pid.to_string()))?;
+            Command::new(&helper)
+                .arg(old)
+                .arg(new)
+                .stdin(Stdio::null())
+                .stdout(Stdio::null())
+                .stderr(Stdio::null())
+                .spawn()?;
+        }
 
-    Ok(())
+        Ok(())
+    })();
+
+    if outcome.is_err() {
+        let _ = std::fs::remove_dir_all(&helper_dir);
+    }
+    outcome
 }
 
 /// Remove a stale `goosemusic.updating` file left by a previous failed/cancelled
@@ -510,7 +598,10 @@ impl MusicPlayer {
     pub fn check_for_updates(&mut self) {
         if matches!(
             self.update_status,
-            UpdateStatus::Checking | UpdateStatus::Updating { .. } | UpdateStatus::PackageManaged
+            UpdateStatus::Checking
+                | UpdateStatus::Updating { .. }
+                | UpdateStatus::PackageManaged
+                | UpdateStatus::UpdateApplied { .. }
         ) {
             return;
         }
@@ -671,6 +762,50 @@ mod tests {
         );
         assert_eq!(picks(&["2.0.0", "1.4.1-rc2"]), None);
         assert_eq!(picks(&["2.1.0"]), None);
+    }
+
+    #[test]
+    fn fork_tag_selection_requires_fork_scheme_and_current_major() {
+        let tags = [
+            "v1.7.0",
+            "v1.6.0-tiny-skia.3",
+            "v1.7.0-tiny-skia.2",
+            "v1.7.0-tiny-skia.1",
+            "v1.7.0-rc.1",
+            "v2.0.0-tiny-skia.1",
+        ];
+        assert_eq!(select_latest_fork_tag(tags, 1), Some("v1.7.0-tiny-skia.2"));
+        assert_eq!(select_latest_fork_tag(tags, 2), Some("v2.0.0-tiny-skia.1"));
+        assert_eq!(select_latest_fork_tag(tags, 3), None);
+        assert_eq!(
+            select_latest_fork_tag(["v1.6.0-tiny-skia.3"], 1),
+            Some("v1.6.0-tiny-skia.3")
+        );
+    }
+
+    #[test]
+    fn fork_release_key_rejects_upstream_tags() {
+        assert_eq!(
+            parse_fork_release_key("v1.7.0-tiny-skia.1"),
+            Some((1, 7, 0, 1))
+        );
+        assert_eq!(parse_fork_release_key("v1.7.0"), None);
+        assert_eq!(parse_fork_release_key("v1.7.0-rc.1"), None);
+        assert_eq!(parse_fork_release_key("v1.7.0-tiny-skia."), None);
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn private_temp_dirs_are_unique_and_user_only() {
+        use std::os::unix::fs::PermissionsExt as _;
+
+        let first = create_private_dir("goosemusic-test").unwrap();
+        let second = create_private_dir("goosemusic-test").unwrap();
+        assert_ne!(first, second);
+        let mode = std::fs::metadata(&first).unwrap().permissions().mode() & 0o777;
+        assert_eq!(mode, 0o700);
+        std::fs::remove_dir_all(&first).unwrap();
+        std::fs::remove_dir_all(&second).unwrap();
     }
 
     #[test]
