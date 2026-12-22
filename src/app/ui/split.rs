@@ -115,12 +115,16 @@ fn view_pane_header(player: &MusicPlayer, pane: PaneId) -> Element<'_, Message, 
             Message::NavigateForward(pane),
         )
         .into(),
-        text(pane_title(player, pane))
-            .size(theme::text_size_sm())
-            .style(fg_secondary())
-            .width(Length::Fill)
-            .align_x(dir.align())
-            .into(),
+        Container::new(
+            text(pane_title(player, pane))
+                .size(theme::text_size_sm())
+                .style(fg_secondary())
+                .wrapping(text::Wrapping::None),
+        )
+        .width(Length::Fill)
+        .align_x(dir.align())
+        .clip(true)
+        .into(),
         header_button(&p, true, icons::CLOSE_ICON, Message::ClosePane(pane)).into(),
     ];
     dir.row(buttons.into_iter())

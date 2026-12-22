@@ -41,7 +41,7 @@ pub(super) fn view_playbar<'a>(player: &'a MusicPlayer) -> Element<'a, Message, 
             .into()
     };
 
-    let children = std::iter::once(text(title).into())
+    let children = std::iter::once(text(title).wrapping(text::Wrapping::None).into())
         .chain(track.and_then(|t| subtitle_artists(player.session.focused, t, dir)));
 
     let track_info = Column::with_children(children).spacing(theme::spacing_xxs());
@@ -120,6 +120,7 @@ pub(super) fn view_playbar<'a>(player: &'a MusicPlayer) -> Element<'a, Message, 
                 Container::new(track_info)
                     .width(theme::playbar_track_info_width())
                     .align_x(dir.align())
+                    .clip(true)
                     .into(),
                 like_btn.into(),
                 Container::new(elapsed_text).into(),

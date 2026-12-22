@@ -36,6 +36,7 @@ fn shared_row<'a>(
 ) -> Container<'a, Message, AppTheme> {
     Container::new(
         dir.row(children)
+            .width(Length::Fill)
             .spacing(theme::spacing_md())
             .align_y(alignment::Vertical::Center),
     )
@@ -87,14 +88,22 @@ fn playlist_row<'a>(
     } else {
         icons::MUSIC_ICON
     };
+    let name = Container::new(
+        text(name)
+            .style(fg_tab(interacting))
+            .wrapping(text::Wrapping::None),
+    )
+    .width(Length::Fill)
+    .align_x(dir.align())
+    .clip(true);
     MouseArea::new(shared_row(
         player.strings.direction,
         [
             icons::icon(icon, theme::icon_size_md())
                 .style(icon_style_tab(interacting))
                 .into(),
-            text(name).style(fg_tab(interacting)).into(),
-            dir.trailing(text(track_count).style(fg_secondary())),
+            name.into(),
+            text(track_count).style(fg_secondary()).into(),
         ]
         .into_iter(),
         background,
@@ -149,14 +158,23 @@ fn server_playlist_row<'a>(
         text(entry.track_count).style(fg_secondary()).into()
     };
 
+    let name = Container::new(
+        text(&entry.name)
+            .style(fg_tab(interacting))
+            .wrapping(text::Wrapping::None),
+    )
+    .width(Length::Fill)
+    .align_x(dir.align())
+    .clip(true);
+
     MouseArea::new(shared_row(
         dir,
         [
             icons::icon(icons::MUSIC_ICON, theme::icon_size_md())
                 .style(icon_style_tab(interacting))
                 .into(),
-            text(&entry.name).style(fg_tab(interacting)).into(),
-            dir.trailing(trailing),
+            name.into(),
+            trailing,
         ]
         .into_iter(),
         background,

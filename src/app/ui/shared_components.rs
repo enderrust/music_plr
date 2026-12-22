@@ -146,30 +146,26 @@ pub fn inner_row_layout<'a>(
     trailing: Element<'a, Message, AppTheme>,
 ) -> Row<'a, Message, AppTheme> {
     let align = dir.align();
-    dir.row(
-        [
-            leading,
-            thumbnail,
-            Column::with_children(
-                std::iter::once(
-                    text(title)
-                        .size(theme::text_size_md())
-                        .width(Length::Fill)
-                        .align_x(align)
-                        .into(),
-                )
-                .chain(subtitle),
+    let title = Container::new(
+        Column::with_children(
+            std::iter::once(
+                text(title)
+                    .size(theme::text_size_md())
+                    .wrapping(text::Wrapping::None)
+                    .into(),
             )
-            .spacing(theme::spacing_2xs())
-            .align_x(align)
-            .into(),
-            trailing,
-        ]
-        .into_iter(),
+            .chain(subtitle),
+        )
+        .spacing(theme::spacing_2xs())
+        .align_x(align),
     )
-    .spacing(theme::spacing_sm())
-    .align_y(alignment::Vertical::Center)
-    .padding([theme::spacing_xs(), theme::spacing_sm()])
+    .width(Length::Fill)
+    .align_x(align)
+    .clip(true);
+    dir.row([leading, thumbnail, title.into(), trailing].into_iter())
+        .spacing(theme::spacing_sm())
+        .align_y(alignment::Vertical::Center)
+        .padding([theme::spacing_xs(), theme::spacing_sm()])
 }
 
 /// Wraps row content in a container with an optional fixed height and
