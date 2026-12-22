@@ -130,6 +130,9 @@ impl MusicPlayer {
             return;
         };
         if !s.cache_ready {
+            if s.error.is_some() {
+                self.pending_cache_id = None;
+            }
             return;
         }
         if self.stream_cache.insert(pending.provider_id, &pending.id) {
@@ -150,16 +153,14 @@ impl MusicPlayer {
         if !(s.stream_finished && !s.is_playing && !self.track_loading) {
             return;
         }
+        self.audio.clear_stream_finished();
         self.finish_listen(PlayEndReason::Completed);
         if self.session.repeat {
             if let Some(track) = self.session.queue.current().cloned() {
                 self.play_track_internal(&track, track.source);
             }
-            self.audio.clear_stream_finished();
         } else if self.session.queue.current().is_some() {
             self.next_track();
-        } else {
-            self.audio.clear_stream_finished();
         }
     }
 
@@ -964,7 +965,7 @@ impl MusicPlayer {
         if let Some(meta) = meta {
             self.apply_album_meta(pane, idx, meta);
         }
-        if play && count > 0 {
+        if play && count > 0 && self.pane(pane).nav_history_pos == idx {
             self.handle_play_track(crate::app::interaction::TrackPos::new(0, pane));
         }
     }
@@ -1052,10 +1053,8 @@ impl MusicPlayer {
                 } else {
                     MediaPlayback::Stopped
                 },
-                title: track.map(|t| t.title.clone()).unwrap_or_default(),
-                artist: track
-                    .map(crate::types::Track::artist_text)
-                    .unwrap_or_default(),
+                title: track.map_or_default(|t| t.title.clone()),
+                artist: track.map_or_default(crate::types::Track::artist_text),
                 duration_secs: self.duration,
                 has_track: track.is_some(),
             };
@@ -1103,6 +1102,9 @@ impl MusicPlayer {
             Ok(version) => {
                 self.notify((self.strings.update_applied)(&version));
                 self.update_status = crate::app::update::UpdateStatus::UpdateApplied { version };
+                self.finish_and_flush_stats(PlayEndReason::AppClosed);
+                self.session.save();
+                self.session_dirty = false;
                 std::thread::spawn(|| {
                     std::thread::sleep(std::time::Duration::from_secs(2));
                     std::process::exit(0);
@@ -1154,5 +1156,54 @@ mod tests {
         p.play_after_browse.insert(7);
         let _ = p.handle_tick();
         assert!(p.play_after_browse.is_empty());
+    }
+
+    fn finished_state() -> crate::audio::PlayerState {
+        crate::audio::PlayerState {
+            is_playing: false,
+            duration: 10.0,
+            progress: 10.0,
+            volume: 1.0,
+            stream_finished: true,
+            cache_ready: false,
+            has_output: true,
+            error: None,
+            client_event: None,
+            outdated_hint: false,
+        }
+    }
+
+    fn queued_tracks() -> Vec<Track> {
+        ["a", "b"]
+            .into_iter()
+            .map(|title| Track {
+                title: title.into(),
+                ..Track::default()
+            })
+            .collect()
+    }
+
+    #[test]
+    fn auto_advance_moves_to_the_next_track() {
+        let mut p = MusicPlayer::new_with(config::Config::default());
+        p.session.queue.tracks = queued_tracks();
+        p.auto_advance(&finished_state());
+        assert_eq!(
+            p.session.queue.current().map(|t| t.title.as_str()),
+            Some("b")
+        );
+    }
+
+    #[test]
+    fn auto_advance_repeats_the_current_track() {
+        let mut p = MusicPlayer::new_with(config::Config::default());
+        p.session.repeat = true;
+        p.session.queue.tracks = queued_tracks();
+        p.auto_advance(&finished_state());
+        assert_eq!(
+            p.session.queue.current().map(|t| t.title.as_str()),
+            Some("a")
+        );
+        assert_eq!(p.session.queue.tracks.len(), 2);
     }
 }

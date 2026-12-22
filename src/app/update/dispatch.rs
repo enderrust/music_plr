@@ -135,7 +135,7 @@ impl crate::app::MusicPlayer {
             }
             Message::WindowClose => {
                 self.finish_and_flush_stats(PlayEndReason::AppClosed);
-                self.flush_session();
+                self.flush_session_now();
                 Task::none()
             }
             Message::CursorMoved(pos) => self.handle_cursor_moved(pos),
@@ -581,8 +581,7 @@ impl crate::app::MusicPlayer {
                     .as_ref()
                     .and_then(|state| state.displayed_lyrics())
                     .and_then(|lyrics| lyrics.lines.iter().find(|line| line.time == Some(secs)))
-                    .map(|line| line.text.clone())
-                    .unwrap_or_default();
+                    .map_or_default(|line| line.text.clone());
                 let primary = self.publish_primary_selection(text);
                 Task::batch([self.maybe_autoscroll_lyrics(pane), primary])
             }

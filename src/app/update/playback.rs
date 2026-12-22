@@ -264,6 +264,7 @@ impl MusicPlayer {
     }
 
     pub fn play_track_internal(&mut self, track: &Track, preferred: ProviderId) {
+        self.stream_cache.clear_protection();
         self.begin_listen(track);
         self.track_loading = true;
         self.progress = 0.0;
@@ -342,16 +343,14 @@ impl MusicPlayer {
                         self.pending_cache_id = None;
                         analysis_path = Some(path);
                     } else {
-                        let url = track
-                            .provider_url(provider)
-                            .map(str::to_string)
-                            .unwrap_or_default();
+                        let url = track.provider_url(provider).map_or_default(str::to_string);
                         self.pending_cache_id = Some(crate::app::PendingCache {
                             provider_id: provider,
                             id: id.clone(),
                         });
                         let cache_path = StreamCache::path_for(provider, &id);
                         debug!("Streaming ({}): {}", provider.name(), cache_path.display());
+                        self.stream_cache.protect(provider, &id);
                         if provider.uses_ytdlp() {
                             self.audio.play_stream_cache(
                                 &url,
@@ -445,12 +444,13 @@ impl MusicPlayer {
     }
 
     pub fn handle_remove_from_queue_batch(&mut self, indices: &[usize]) {
-        let removed = crate::util::remove_at(&mut self.session.queue.tracks, indices);
+        let removable: Vec<usize> = indices.iter().copied().filter(|&i| i != 0).collect();
+        let removed = crate::util::remove_at(&mut self.session.queue.tracks, &removable);
         self.media_controls_dirty = true;
         self.save_session();
         let tr = self.strings;
         self.notify((tr.removed_from)(removed, tr.queue));
-        self.clear_selection_if_touched_in(QUEUE_PANE_ID, indices);
+        self.clear_selection_if_touched_in(QUEUE_PANE_ID, &removable);
     }
 
     pub fn handle_remove_from_recent_batch(&mut self, indices: &[usize]) {
@@ -509,7 +509,6 @@ impl MusicPlayer {
     }
 
     pub fn previous_track(&mut self) {
-        self.finish_listen(PlayEndReason::Skipped);
         let Some(prev_pos) = self
             .session
             .queue
@@ -517,6 +516,7 @@ impl MusicPlayer {
         else {
             return;
         };
+        self.finish_listen(PlayEndReason::Skipped);
         self.session.queue.restore_previous(prev_pos);
         self.track_loading = true;
         if let Some(t) = self.session.queue.current() {
@@ -528,6 +528,9 @@ impl MusicPlayer {
     }
 
     pub fn set_volume(&mut self, vol: f32) {
+        if !vol.is_finite() {
+            return;
+        }
         self.session.volume = vol.clamp(0.0, 1.0);
         self.audio.set_volume(self.session.volume);
         self.save_session();
@@ -641,5 +644,17 @@ mod tests {
         assert!((p.playback_progress() - 0.5).abs() < 0.02);
         p.is_playing = false;
         assert!((p.playback_progress() - 0.5).abs() < f32::EPSILON);
+    }
+
+    #[test]
+    fn removing_the_current_track_is_refused() {
+        let mut p = player();
+        p.session.queue.tracks = titled_tracks(3);
+        p.handle_remove_from_queue_batch(&[0]);
+        assert_eq!(p.session.queue.tracks.len(), 3);
+        assert_eq!(
+            p.session.queue.current().map(|t| t.title.as_str()),
+            Some("Track 0")
+        );
     }
 }

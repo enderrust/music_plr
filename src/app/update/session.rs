@@ -29,6 +29,15 @@ impl MusicPlayer {
         self.session_dirty = false;
     }
 
+    pub fn flush_session_now(&mut self) {
+        if !self.session_dirty {
+            return;
+        }
+        self.last_session_flush = std::time::Instant::now();
+        self.session.save();
+        self.session_dirty = false;
+    }
+
     pub fn restore_session(&mut self) {
         self.session = SessionState::load_migrated();
         if self.session.panes.is_empty() {
